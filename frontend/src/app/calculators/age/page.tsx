@@ -1,67 +1,86 @@
-        'use client'
+// 'use client'
 
-        import { Box, Typography ,TextField,Paper} from '@mui/material'
-        import { useState } from "react";
-        function Agepage() {
+// import { Box, Typography, TextField, Paper, Button } from '@mui/material'
+// import { useState } from "react";
+// function Agepage() {
 
+//     const [dob, setDob] = useState("")
 
+// const [ageResult, setAgeResult] = useState<{
+//   years: number;
+//   months: number;
+//   days: number;
+// } | null>(null);
 
+//     const [error, setError] = useState("")
+//     function calculateAge() {
 
-            function calculateAge(){}
-
-        const[dob,setDob]=useState("")
-
-        const today=new Date();
-
-        const birthdate=new Date(dob)
-
-        const birthyear=birthdate.getFullYear()
-        const currentYear=today.getFullYear()
-
-
-        const birthMonth = birthdate.getMonth();
-const currentMonth = today.getMonth();
-
-const birthDay = birthdate.getDate();
-const currentDay = today.getDate();
+//         if (!dob) {
+//             setError("Please select your date of birth");
+//             setAgeResult(null);
+//             return;
+//         }
 
 
-const hasBirthdayPassedMonth = currentMonth > birthMonth;
+//         const today = new Date();
 
-const hasBirthdayPassedDay = currentDay > birthDay;
+//         const birthdate = new Date(dob)
 
-const birthdayNotReached =
-  currentMonth < birthMonth ||
-  (currentMonth === birthMonth && currentDay < birthDay);
+//         if (isNaN(birthdate.getTime()) || birthdate > today) {
+//             setError("Please enter a valid date not in the future")
+//             setAgeResult(null);
+//             return
+//         }
+//         setError("")
 
-        const age=currentYear-birthyear
-
-        const finalAge = birthdayNotReached ? age - 1 : age;
-
-        return (
-            <Box sx={{display:'flex', flexDirection:'column',gap:3,p:3  }}>
-
-                <Paper sx={{p:3,borderRadius:3,elevation:3,maxWidth:400}}>
-                <Typography variant='h4' fontWeight="bold">Age calculator</Typography>
-                
-                <TextField label="Date of Birth" type='date' value={dob}
-                onChange={(e)=>setDob(e.target.value)}
-                InputLabelProps={{shrink:true}} inputProps={{ max: new Date().toISOString().split("T")[0] }}
-                sx={{maxWidth:300}}
-                
-                >
-                    
-                </TextField>
+//         const birthyear = birthdate.getFullYear()
+//         const currentYear = today.getFullYear()
 
 
-                <Typography>{dob}</Typography>
+//         const birthMonth = birthdate.getMonth();
+//         const currentMonth = today.getMonth();
 
-{dob && <Typography>Age: {finalAge}</Typography>}
-                
-                </Paper>
-                </Box>
+//         const birthDay = birthdate.getDate();
+//         const currentDay = today.getDate();
 
-        )
-        }
 
-        export default Agepage
+//         let years=currentYear - birthyear;
+
+//         let months=currentMonth-birthMonth;
+
+//         let days=currentDay-birthDay;
+
+//   i
+
+//         const age = currentYear - birthyear
+
+    
+//     }
+//     return (
+//         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, p: 3 }}>
+
+//             <Paper elevation={3} sx={{ p: 3, borderRadius: 3, maxWidth: 400, display: "flex", flexDirection: "column", gap: 2 }}>
+//                 <Typography variant='h4' fontWeight="bold">Age calculator</Typography>
+
+//                 <TextField label="Date of Birth" type='date' value={dob}
+//                     onChange={(e) => { setDob(e.target.value); setError(""); setAgeResult(null) }}
+//                     InputLabelProps={{ shrink: true }} inputProps={{ max: new Date().toISOString().split("T")[0] }}
+//                     sx={{ maxWidth: 300 }}
+//                     error={Boolean(error)}
+//                     helperText={error}
+//                 >
+
+//                 </TextField>
+
+//                 <Button variant='contained' onClick={calculateAge}>Calculate Age</Button>
+
+
+//                 {ageResult !== null && <Typography>Age: {ageResult}</Typography>}
+
+//             </Paper>
+//         </Box>
+
+//     )
+// }
+
+// export default Agepage
