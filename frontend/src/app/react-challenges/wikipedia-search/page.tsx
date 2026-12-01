@@ -31,25 +31,68 @@ Tests:
 
 import { useState } from 'react';
 
-import { Box, Typography } from '@mui/material';
+import { Box, Typography,Button,TextField } from '@mui/material';
+import Link from 'next/link';
 
 
+interface SearchResults{
+title:string;
+url:string;
+}
+
+
+interface HistoryItem{
+term:string,
+timestamp:string;
+
+}
 
 export default function WikipediaSearchPage() {
 
 
 const [query,setQuery]=useState('');
-const [results,setResults]=useState<string[]>([]);
-const [history,setHistory]=useState<string[]>([])
+const [results,setResults]=useState<SearchResults[]>([]);
+const [history,setHistory]=useState<HistoryItem[]>([])
 
   const handleSearch=async (e:React.FormEvent)=>{
     e.preventDefault()
+
+    if(!query.trim()) return;
+
+
+
 const res=await fetch(
    `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(query)}&format=json&origin=*`
 );
 
 const data=await res.json();
 
+
+const titles:string[]=data[1] || [];
+const urls: string[] = data[3] || [];
+
+
+const formattedResults=titles.map((title,index)=>(
+
+{
+  title:title,
+  url:urls[index]
+}
+
+))
+
+setResults(formattedResults)
+
+setHistory((prev)=>{
+  const filtered=prev.filter((item)=>item.term.toLocaleLowerCase() !== query.trim().toLocaleLowerCase());
+
+  const updated=[...filtered,{term:query.trim(),timestamp:new Date().toLocaleString()}]
+
+  return updated.slice(-5)
+})
+
+setQuery("")
+console.log(data)
 
   }
 
@@ -60,6 +103,43 @@ const data=await res.json();
       <Typography variant="h4" fontWeight="bold">
         Wikipedia Search Challenge
       </Typography>
+
+
+      <form onSubmit={handleSearch}>
+        <TextField value={query} onChange={(e)=>setQuery(e.target.value)}/>
+
+        <Button type='submit' variant='contained' >Search</Button>
+
+
+
+
+      </form>
+
+
+      {
+        results.map((item)=>(
+
+<Box sx={{mt:3,display:'flex', flexDirection:'column', gap:1}} key={item.url}>
+
+<Link key={item.url} href={item.url} target='_blank' rel="noopener noreferrer">{item.title}</Link>
+
+</Box>
+
+        ))
+      }
+
+      {history.length > 0 && (
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" fontWeight="bold">
+            Search History
+          </Typography>
+          {history.map((item) => (
+            <Typography key={item.term}>
+              {item.term} - {item.timestamp}
+            </Typography>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
