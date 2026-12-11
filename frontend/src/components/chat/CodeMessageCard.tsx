@@ -40,8 +40,8 @@ export function CodeMessageCard({ filename, language, content }: CodeMessageCard
         border: "1px solid #30363d",
         borderRadius: 1.5,
         overflow: "hidden",
-        minWidth: 280,
-        maxWidth: 520,
+        minWidth: { xs: 220, sm: 280 },
+        maxWidth: "100%",
         my: 0.5,
       }}
     >

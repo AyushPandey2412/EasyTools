@@ -121,10 +121,26 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post("/rooms/direct", async (request, reply) => {
     const userId = requireChatAuth(request, reply);
     if (!userId) return;
-    const schema = z.object({ targetUserId: z.string().min(1) });
+    const schema = z.object({
+      targetUserId: z.string().min(1).optional(),
+      codeOrPhone: z.string().min(1).optional(),
+    });
     const parsed = schema.safeParse(request.body);
-    if (!parsed.success) return reply.status(400).send({ success: false, message: "targetUserId required" });
-    const room = ChatService.createDirectChat(userId, parsed.data.targetUserId);
+    if (!parsed.success || (!parsed.data.targetUserId && !parsed.data.codeOrPhone)) {
+      return reply.status(400).send({ success: false, message: "targetUserId or codeOrPhone required" });
+    }
+    let targetId = parsed.data.targetUserId;
+    if (!targetId && parsed.data.codeOrPhone) {
+      const q = parsed.data.codeOrPhone.trim();
+      const found = Object.values(chatStore.users).find(
+        (u) => u.guestCode === q || u.phone === q
+      );
+      if (!found) {
+        return reply.status(404).send({ success: false, message: "No user found with that Guest Code or phone" });
+      }
+      targetId = found.id;
+    }
+    const room = ChatService.createDirectChat(userId, targetId!);
     return { success: true, data: room };
   });
 

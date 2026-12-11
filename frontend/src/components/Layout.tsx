@@ -44,7 +44,7 @@ const NAV_ITEMS = [
     icon: CalculateIcon,
   },
   {
-    label: "EasyTools Chat",
+    label: "EasyChat",
     href: "/chat",
     icon: ChatIcon,
   },

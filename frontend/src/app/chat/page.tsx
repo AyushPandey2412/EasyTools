@@ -14,9 +14,11 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  Drawer,
   IconButton,
   List,
   ListItemButton,
+  ListItemIcon,
   Menu,
   MenuItem,
   Paper,
@@ -45,6 +47,11 @@ import CloseIcon from "@mui/icons-material/Close";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import LogoutIcon from "@mui/icons-material/Logout";
 import CodeIcon from "@mui/icons-material/Code";
+import NotificationsIcon from "@mui/icons-material/Notifications";
+import NotificationsOffIcon from "@mui/icons-material/NotificationsOff";
+import ChatIcon from "@mui/icons-material/Chat";
+import DeleteIcon from "@mui/icons-material/Delete";
+import PersonIcon from "@mui/icons-material/Person";
 import Link from "next/link";
 import { chatFetch, getMediaFullUrl } from "@/features/chat/api";
 import { decryptText, deriveKeyFromCode, encryptText, generateRoomKeyString } from "@/features/chat/crypto";
@@ -175,18 +182,27 @@ export default function WhatsAppChatPage() {
   const [msgSearch, setMsgSearch] = useState("");
   const [phoneSearchResults, setPhoneSearchResults] = useState<ChatUser[]>([]);
   const [createRoomOpen, setCreateRoomOpen] = useState(false);
+  const [roomModalTab, setRoomModalTab] = useState<"join" | "create">("join");
+  const [directTarget, setDirectTarget] = useState("");
   const [newRoomName, setNewRoomName] = useState("");
-  const [newRoomType, setNewRoomType] = useState<"group" | "guest_room">("guest_room");
+  const [newRoomType, setNewRoomType] = useState<"group" | "guest_room" | "direct">("guest_room");
   const [newRoomPassword, setNewRoomPassword] = useState("");
   const [joinRoomOpen, setJoinRoomOpen] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [joinPassword, setJoinPassword] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileAbout, setProfileAbout] = useState("");
+  const [profileAvatar, setProfileAvatar] = useState("");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [viewerMedia, setViewerMedia] = useState<MediaAttachment | null>(null);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>("granted");
+  const [notifEnabled, setNotifEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notifAnchor, setNotifAnchor] = useState<HTMLElement | null>(null);
+  const [avatarMenuAnchor, setAvatarMenuAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -209,6 +225,30 @@ export default function WhatsAppChatPage() {
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeRoom = useMemo(() => rooms.find((r) => r.id === activeRoomId) || null, [rooms, activeRoomId]);
+
+  useEffect(() => {
+    const totalUnread = rooms.reduce((sum, r) => sum + (r.id === activeRoomId ? 0 : r.unreadCount || 0), 0);
+    document.title = totalUnread > 0 ? `(${totalUnread}) EasyChat` : "EasyChat";
+  }, [rooms, activeRoomId]);
+
+  useEffect(() => {
+    if (!token) return;
+    const raw = sessionStorage.getItem("easytools_pending_code_share");
+    if (!raw) return;
+    sessionStorage.removeItem("easytools_pending_code_share");
+    try {
+      const parsed = JSON.parse(raw) as { filename?: string; language?: string; content?: string };
+      if (parsed.filename) setCodeFilename(parsed.filename);
+      if (parsed.language) {
+        setCodeLanguage(parsed.language);
+        setCodeLangOverride(true);
+      }
+      if (typeof parsed.content === "string") setCodeContent(parsed.content);
+      setCodeModalOpen(true);
+    } catch {
+      // ignore invalid JSON
+    }
+  }, [token]);
 
   // Load persisted session & room keys
   useEffect(() => {
@@ -284,7 +324,7 @@ export default function WhatsAppChatPage() {
 
     socket.on("message:new", async (msg: ChatMessage) => {
       if (msg.senderId !== me.id) {
-        playNotificationSound();
+        if (soundEnabled) playNotificationSound();
         socket.emit("message:delivered", { roomId: msg.roomId, messageId: msg.id });
         if (msg.roomId === activeRoomId) {
           socket.emit("message:read", { roomId: msg.roomId, messageIds: [msg.id] });
@@ -295,6 +335,7 @@ export default function WhatsAppChatPage() {
         msg.ciphertext && msg.iv && key ? await decryptText(msg.ciphertext, msg.iv, key) : msg.ciphertext ? "[Encrypted]" : "";
 
       if (
+        notifEnabled &&
         msg.senderId !== me.id &&
         typeof window !== "undefined" &&
         "Notification" in window &&
@@ -326,6 +367,7 @@ export default function WhatsAppChatPage() {
         msg.ciphertext && msg.iv && key ? await decryptText(msg.ciphertext, msg.iv, key) : msg.ciphertext ? "[Encrypted]" : "";
 
       if (
+        notifEnabled &&
         msg.senderId !== me.id &&
         typeof window !== "undefined" &&
         "Notification" in window &&
@@ -661,7 +703,7 @@ export default function WhatsAppChatPage() {
             </Box>
             <Box>
               <Typography variant="h5" fontWeight="bold" sx={{ lineHeight: 1.2 }}>
-                EasyTools Chat
+                EasyChat
               </Typography>
               <Typography variant="caption" color="#8696a0">
                 End-to-end encrypted messaging
@@ -818,7 +860,7 @@ export default function WhatsAppChatPage() {
   // Render WhatsApp Web 2-Pane Layout
   // ==========================================================================
   return (
-    <Box sx={{ height: "100vh", display: "flex", bgcolor: "#111b21", color: "#e9edef", overflow: "hidden" }}>
+    <Box sx={{ height: "100dvh", display: "flex", bgcolor: "#111b21", color: "#e9edef", overflow: "hidden" }}>
       {/* LEFT PANE: Chat List */}
       <Box
         sx={{
@@ -828,53 +870,43 @@ export default function WhatsAppChatPage() {
           borderRight: "1px solid #222e35",
           bgcolor: "#111b21",
           overflow: "hidden",
+          position: "relative",
         }}
       >
         {/* User Header */}
-        <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#202c33" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, cursor: "pointer" }} onClick={() => setProfileOpen(true)}>
-            <Avatar src={me.avatar}>{me.name[0]?.toUpperCase()}</Avatar>
-            <Box>
-              <Typography variant="subtitle2" fontWeight="bold">
-                {me.name}
-              </Typography>
-              <Typography variant="caption" color="#8696a0">
-                {me.type === "guest" ? `Guest • Code: ${me.guestCode || "----"}` : me.phone}
-              </Typography>
+        <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, bgcolor: "#202c33" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
+            <Box
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: "12px 12px 12px 4px",
+                background: "linear-gradient(135deg, #00a884 0%, #06cf9c 100%)",
+                boxShadow: "0 4px 12px rgba(0, 168, 132, 0.35)",
+                color: "#0b141a",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ChatIcon sx={{ fontSize: 20 }} />
             </Box>
+            <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: -0.5, color: "#e9edef" }}>
+              Easy<span style={{ color: "#00a884" }}>Chat</span>
+            </Typography>
           </Box>
-          <Box>
-            <Tooltip title="Code Space">
-              <IconButton component={Link} href="/chat/code" color="inherit">
-                <CodeIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="New Group / Room">
-              <IconButton color="inherit" onClick={() => setCreateRoomOpen(true)}>
-                <AddIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Join Room by Code">
-              <IconButton color="inherit" onClick={() => setJoinRoomOpen(true)}>
-                <GroupAddIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Logout / Switch Account">
-              <IconButton
-                color="inherit"
-                onClick={() => {
-                  localStorage.removeItem("easytools_chat_token");
-                  setToken(null);
-                  setMe(null);
-                  setActiveRoomId(null);
-                  setRooms([]);
-                  setMessages([]);
-                }}
-              >
-                <LogoutIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </Box>
+
+          <Tooltip title={`${me.name} • Menu`}>
+            <IconButton
+              size="small"
+              onClick={(e) => setAvatarMenuAnchor(e.currentTarget)}
+              sx={{ p: 0.25 }}
+            >
+              <Avatar src={me.avatar ? getMediaFullUrl(me.avatar) : undefined} sx={{ width: 34, height: 34 }}>
+                {me.name[0]?.toUpperCase()}
+              </Avatar>
+            </IconButton>
+          </Tooltip>
         </Box>
 
         {/* Enable Notifications Banner */}
@@ -989,6 +1021,29 @@ export default function WhatsAppChatPage() {
             );
           })}
         </List>
+
+        {/* WhatsApp-style Floating Action Button */}
+        <Tooltip title="New / Join Room">
+          <IconButton
+            onClick={() => {
+              setRoomModalTab("join");
+              setCreateRoomOpen(true);
+            }}
+            sx={{
+              position: "absolute",
+              bottom: 20,
+              right: 20,
+              width: 52,
+              height: 52,
+              bgcolor: "#00a884",
+              color: "#111b21",
+              boxShadow: "0 6px 16px rgba(0, 168, 132, 0.4)",
+              "&:hover": { bgcolor: "#06cf9c" },
+            }}
+          >
+            <AddIcon />
+          </IconButton>
+        </Tooltip>
       </Box>
 
       {/* RIGHT PANE: Chat Window */}
@@ -1004,7 +1059,7 @@ export default function WhatsAppChatPage() {
           <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 4 }}>
             <LockIcon sx={{ fontSize: 48, color: "#00a884", mb: 2 }} />
             <Typography variant="h5" fontWeight="bold" gutterBottom>
-              EasyTools Chat
+              EasyChat
             </Typography>
             <Typography variant="body2" color="#8696a0" textAlign="center" maxWidth={420}>
               Select a chat, search a registered phone number, or create/join an E2E encrypted room.
@@ -1075,11 +1130,12 @@ export default function WhatsAppChatPage() {
                     key={msg.id}
                     sx={{
                       alignSelf: isMine ? "flex-end" : "flex-start",
-                      maxWidth: "75%",
+                      maxWidth: { xs: "88%", md: "72%" },
                       bgcolor: isMine ? "#005c4b" : "#202c33",
                       p: 1.2,
                       borderRadius: 2,
                       position: "relative",
+                      mb: msg.reactions.length > 0 ? 1.5 : 0,
                       "&:hover .hover-react-bar": { display: "flex" },
                     }}
                   >
@@ -1200,17 +1256,52 @@ export default function WhatsAppChatPage() {
                       </>
                     )}
 
-                    {/* Reactions */}
+                    {/* Reactions (WhatsApp-style floating pill at bottom edge) */}
                     {msg.reactions.length > 0 && (
-                      <Box sx={{ display: "flex", gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
-                        {msg.reactions.map((r, i) => (
-                          <Chip
-                            key={i}
-                            size="small"
-                            label={r.emoji}
-                            onClick={() => socketRef.current?.emit("message:react", { roomId: activeRoom.id, messageId: msg.id, emoji: r.emoji })}
-                            sx={{ height: 20, bgcolor: "#111b21", color: "#fff" }}
-                          />
+                      <Box
+                        sx={{
+                          position: "absolute",
+                          bottom: -14,
+                          [isMine ? "right" : "left"]: 10,
+                          display: "flex",
+                          gap: 0.5,
+                          bgcolor: "#202c33",
+                          border: "1px solid #111b21",
+                          borderRadius: 5,
+                          px: 0.75,
+                          py: 0.15,
+                          boxShadow: "0 2px 6px rgba(0,0,0,0.4)",
+                          zIndex: 5,
+                        }}
+                      >
+                        {Object.entries(
+                          msg.reactions.reduce<Record<string, number>>((acc, r) => {
+                            acc[r.emoji] = (acc[r.emoji] || 0) + 1;
+                            return acc;
+                          }, {})
+                        ).map(([emoji, count]) => (
+                          <Box
+                            key={emoji}
+                            component="span"
+                            onClick={() =>
+                              socketRef.current?.emit("message:react", {
+                                roomId: activeRoom.id,
+                                messageId: msg.id,
+                                emoji,
+                              })
+                            }
+                            sx={{
+                              cursor: "pointer",
+                              fontSize: "0.85rem",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 0.3,
+                              color: "#e9edef",
+                            }}
+                          >
+                            <span>{emoji}</span>
+                            {count > 1 && <span style={{ fontSize: "0.7rem", color: "#8696a0" }}>{count}</span>}
+                          </Box>
                         ))}
                       </Box>
                     )}
@@ -1449,48 +1540,173 @@ export default function WhatsAppChatPage() {
         )}
       </Menu>
 
-      {/* Create Room Dialog */}
-      <Dialog open={createRoomOpen} onClose={() => setCreateRoomOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Create Group or Guest Room</DialogTitle>
+      {/* Combined Dark-Themed Join / Create Room Dialog */}
+      <Dialog
+        open={createRoomOpen || joinRoomOpen}
+        onClose={() => {
+          setCreateRoomOpen(false);
+          setJoinRoomOpen(false);
+        }}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            bgcolor: "#111b21",
+            color: "#e9edef",
+            border: "1px solid #222e35",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: "bold", pb: 1 }}>
+          {roomModalTab === "join" || joinRoomOpen ? "Join Room" : "Create Room"}
+        </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          <TextField label="Room Name" value={newRoomName} onChange={(e) => setNewRoomName(e.target.value)} fullWidth />
-          <Select value={newRoomType} onChange={(e) => setNewRoomType(e.target.value as "group" | "guest_room")}>
-            <MenuItem value="guest_room">Shareable Guest Room (6-char code)</MenuItem>
-            <MenuItem value="group">Group Chat</MenuItem>
-          </Select>
-          <TextField
-            label="Optional Password"
-            type="password"
-            value={newRoomPassword}
-            onChange={(e) => setNewRoomPassword(e.target.value)}
-            fullWidth
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCreateRoomOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleCreateRoom}>
-            Create
-          </Button>
-        </DialogActions>
-      </Dialog>
+          <Box sx={{ display: "flex", bgcolor: "#202c33", p: 0.5, borderRadius: 2, gap: 0.5 }}>
+            <Button
+              fullWidth
+              size="small"
+              onClick={() => {
+                setRoomModalTab("join");
+                setJoinRoomOpen(true);
+                setCreateRoomOpen(false);
+              }}
+              sx={{
+                borderRadius: 1.5,
+                textTransform: "none",
+                bgcolor: roomModalTab === "join" || joinRoomOpen ? "#00a884" : "transparent",
+                color: roomModalTab === "join" || joinRoomOpen ? "#111b21" : "#8696a0",
+                fontWeight: roomModalTab === "join" || joinRoomOpen ? 700 : 500,
+              }}
+            >
+              Join by Code
+            </Button>
+            <Button
+              fullWidth
+              size="small"
+              onClick={() => {
+                setRoomModalTab("create");
+                setJoinRoomOpen(false);
+                setCreateRoomOpen(true);
+              }}
+              sx={{
+                borderRadius: 1.5,
+                textTransform: "none",
+                bgcolor: roomModalTab === "create" && !joinRoomOpen ? "#00a884" : "transparent",
+                color: roomModalTab === "create" && !joinRoomOpen ? "#111b21" : "#8696a0",
+                fontWeight: roomModalTab === "create" && !joinRoomOpen ? 700 : 500,
+              }}
+            >
+              Create Room
+            </Button>
+          </Box>
 
-      {/* Join Room Dialog */}
-      <Dialog open={joinRoomOpen} onClose={() => setJoinRoomOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Join Room by Code</DialogTitle>
-        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          <TextField label="6-Character Room Code" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} fullWidth />
-          <TextField
-            label="Password (if required)"
-            type="password"
-            value={joinPassword}
-            onChange={(e) => setJoinPassword(e.target.value)}
-            fullWidth
-          />
+          {roomModalTab === "join" || joinRoomOpen ? (
+            <>
+              <TextField
+                label="6-Character Room Code"
+                size="small"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                fullWidth
+                sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef", fontFamily: "monospace" }, label: { color: "#8696a0" } }}
+              />
+              <TextField
+                label="Password (if required)"
+                size="small"
+                type="password"
+                value={joinPassword}
+                onChange={(e) => setJoinPassword(e.target.value)}
+                    fullWidth
+                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                  />
+            </>
+          ) : (
+            <>
+              <Select
+                size="small"
+                value={newRoomType}
+                onChange={(e) => setNewRoomType(e.target.value as "group" | "guest_room" | "direct")}
+                MenuProps={{ PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" } } }}
+                sx={{ bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" }, "& .MuiSvgIcon-root": { color: "#8696a0" } }}
+              >
+                <MenuItem value="guest_room">Shareable Guest Room (6-char code)</MenuItem>
+                {me?.type !== "guest" && <MenuItem value="group">Group Chat</MenuItem>}
+                <MenuItem value="direct">1-on-1 Direct Chat</MenuItem>
+              </Select>
+              {newRoomType === "direct" ? (
+                <TextField
+                  label="4-Digit Guest Code or Phone Number"
+                  size="small"
+                  value={directTarget}
+                  onChange={(e) => setDirectTarget(e.target.value)}
+                  placeholder="e.g. 3323 or +919876543210"
+                  fullWidth
+                  sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                />
+              ) : (
+                <>
+                  <TextField
+                    label="Room Name"
+                    size="small"
+                    value={newRoomName}
+                    onChange={(e) => setNewRoomName(e.target.value)}
+                    fullWidth
+                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                  />
+                  <TextField
+                    label="Optional Password"
+                    size="small"
+                    type="password"
+                    value={newRoomPassword}
+                    onChange={(e) => setNewRoomPassword(e.target.value)}
+                    fullWidth
+                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                  />
+                </>
+              )}
+            </>
+          )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setJoinRoomOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleJoinRoom}>
-            Join
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button
+            onClick={() => {
+              setCreateRoomOpen(false);
+              setJoinRoomOpen(false);
+            }}
+            sx={{ color: "#8696a0", textTransform: "none" }}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={async () => {
+              if (roomModalTab === "join" || joinRoomOpen) {
+                await handleJoinRoom();
+              } else if (newRoomType === "direct") {
+                if (!directTarget.trim()) return;
+                try {
+                  const room = await chatFetch<ChatRoom>(
+                    "/rooms/direct",
+                    { method: "POST", body: JSON.stringify({ codeOrPhone: directTarget.trim() }) },
+                    token
+                  );
+                  setCreateRoomOpen(false);
+                  setJoinRoomOpen(false);
+                  setDirectTarget("");
+                  const updatedRooms = await chatFetch<ChatRoom[]>("/rooms", {}, token);
+                  setRooms(updatedRooms);
+                  setActiveRoomId(room.id);
+                } catch (err) {
+                  setToast(err instanceof Error ? err.message : "User not found");
+                }
+              } else {
+                await handleCreateRoom();
+              }
+            }}
+            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#06cf9c" } }}
+          >
+            {roomModalTab === "join" || joinRoomOpen ? "Join" : newRoomType === "direct" ? "Start Chat" : "Create"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1559,10 +1775,25 @@ export default function WhatsAppChatPage() {
       </Dialog>
 
       {/* Code Message Modal (Part A) */}
-      <Dialog open={codeModalOpen} onClose={() => setCodeModalOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>Send Code Message</DialogTitle>
-        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          <Box sx={{ display: "flex", gap: 2 }}>
+      <Dialog
+        open={codeModalOpen}
+        onClose={() => setCodeModalOpen(false)}
+        fullWidth
+        maxWidth="md"
+        PaperProps={{
+          sx: {
+            bgcolor: "#111b21",
+            color: "#e9edef",
+            border: "1px solid #2a3942",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+          Send Code Message
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
+          <Box sx={{ display: "flex", gap: 2, flexWrap: { xs: "wrap", sm: "nowrap" } }}>
             <TextField
               label="Filename"
               size="small"
@@ -1575,6 +1806,17 @@ export default function WhatsAppChatPage() {
                 }
               }}
               fullWidth
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  bgcolor: "#202c33",
+                  color: "#e9edef",
+                  "& fieldset": { borderColor: "#2a3942" },
+                  "&:hover fieldset": { borderColor: "#00a884" },
+                  "&.Mui-focused fieldset": { borderColor: "#00a884" },
+                },
+                "& .MuiInputLabel-root": { color: "#8696a0" },
+                "& .MuiInputLabel-root.Mui-focused": { color: "#00a884" },
+              }}
             />
             <Select
               size="small"
@@ -1583,7 +1825,25 @@ export default function WhatsAppChatPage() {
                 setCodeLanguage(e.target.value);
                 setCodeLangOverride(true);
               }}
-              sx={{ minWidth: 160 }}
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    bgcolor: "#233138",
+                    color: "#e9edef",
+                    border: "1px solid #2a3942",
+                    maxHeight: 300,
+                  },
+                },
+              }}
+              sx={{
+                minWidth: { xs: "100%", sm: 160 },
+                bgcolor: "#202c33",
+                color: "#e9edef",
+                "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
+                "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
+                "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
+                "& .MuiSvgIcon-root": { color: "#8696a0" },
+              }}
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
                 <MenuItem key={lang} value={lang}>
@@ -1622,10 +1882,19 @@ export default function WhatsAppChatPage() {
             }}
           />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCodeModalOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
+          <Button onClick={() => setCodeModalOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Cancel
+          </Button>
           <Button
             variant="contained"
+            sx={{
+              bgcolor: "#00a884",
+              color: "#111b21",
+              fontWeight: 700,
+              textTransform: "none",
+              "&:hover": { bgcolor: "#06cf9c" },
+            }}
             onClick={() => {
               if (!activeRoomId || !codeContent.length) return;
               if (new TextEncoder().encode(codeContent).length > 200 * 1024) {
@@ -1647,6 +1916,326 @@ export default function WhatsAppChatPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* WhatsApp-style Left Profile Drawer */}
+      <Drawer
+        anchor="left"
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        PaperProps={{
+          sx: {
+            width: { xs: "100%", md: 360 },
+            bgcolor: "#111b21",
+            color: "#e9edef",
+            borderRight: "1px solid #222e35",
+          },
+        }}
+      >
+        <Box sx={{ p: 2, bgcolor: "#202c33", display: "flex", alignItems: "center", gap: 2 }}>
+          <IconButton color="inherit" onClick={() => setProfileOpen(false)}>
+            <ArrowBackIcon />
+          </IconButton>
+          <Typography variant="h6" fontWeight="bold">
+            Profile
+          </Typography>
+        </Box>
+
+        <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 2.5, overflowY: "auto", flex: 1 }}>
+          {/* Centered Large DP with Hover Camera Overlay */}
+          <Box sx={{ display: "flex", justifyContent: "center", my: 1 }}>
+            <Box
+              component="label"
+              sx={{
+                position: "relative",
+                width: 140,
+                height: 140,
+                borderRadius: "50%",
+                overflow: "hidden",
+                cursor: "pointer",
+                border: "3px solid #00a884",
+                "&:hover .dp-overlay": { opacity: 1 },
+              }}
+            >
+              <Avatar
+                src={profileAvatar ? getMediaFullUrl(profileAvatar) : undefined}
+                sx={{ width: "100%", height: "100%", fontSize: "3rem", bgcolor: "#202c33" }}
+              >
+                {profileName[0]?.toUpperCase()}
+              </Avatar>
+              <Box
+                className="dp-overlay"
+                sx={{
+                  position: "absolute",
+                  inset: 0,
+                  bgcolor: "rgba(11, 20, 26, 0.7)",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: 0,
+                  transition: "opacity 0.2s",
+                }}
+              >
+                <Typography variant="caption" fontWeight="bold" color="#e9edef" textAlign="center" px={1}>
+                  CHANGE PROFILE PHOTO
+                </Typography>
+              </Box>
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const form = new FormData();
+                    form.append("file", file);
+                    const uploaded = await chatFetch<MediaAttachment>("/media/upload", { method: "POST", body: form }, token);
+                    setProfileAvatar(uploaded.url);
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "Failed to upload DP");
+                  }
+                }}
+              />
+            </Box>
+          </Box>
+          {profileAvatar && (
+            <Box sx={{ display: "flex", justifyContent: "center", mt: -1 }}>
+              <Button
+                size="small"
+                startIcon={<DeleteIcon fontSize="small" />}
+                onClick={() => setProfileAvatar("")}
+                sx={{
+                  color: "#f15c6d",
+                  textTransform: "none",
+                  fontSize: "0.75rem",
+                  "&:hover": { bgcolor: "rgba(241, 92, 109, 0.1)" },
+                }}
+              >
+                Remove DP
+              </Button>
+            </Box>
+          )}
+
+          <TextField
+            label="Your Name"
+            size="small"
+            value={profileName}
+            onChange={(e) => setProfileName(e.target.value)}
+            fullWidth
+            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#00a884" } }}
+          />
+          <TextField
+            label="About"
+            size="small"
+            value={profileAbout}
+            onChange={(e) => setProfileAbout(e.target.value)}
+            fullWidth
+            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#00a884" } }}
+          />
+
+          <Button
+            variant="contained"
+            fullWidth
+            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#06cf9c" } }}
+            onClick={async () => {
+              try {
+                const updated = await chatFetch<ChatUser>(
+                  "/me",
+                  {
+                    method: "PUT",
+                    body: JSON.stringify({ name: profileName, about: profileAbout, avatar: profileAvatar }),
+                  },
+                  token
+                );
+                setMe(updated);
+                setToast("Profile updated");
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to update profile");
+              }
+            }}
+          >
+            Save Profile
+          </Button>
+
+          {me.type === "guest" && me.guestCode && (
+            <Box sx={{ p: 1.5, bgcolor: "#202c33", borderRadius: 2 }}>
+              <Typography variant="caption" color="#8696a0">
+                Guest Recovery Code (15 days): <strong style={{ color: "#00a884" }}>{me.guestCode}</strong>
+              </Typography>
+            </Box>
+          )}
+        </Box>
+      </Drawer>
+
+      {/* Small Avatar Dropdown Menu */}
+      <Menu
+        open={Boolean(avatarMenuAnchor)}
+        anchorEl={avatarMenuAnchor}
+        onClose={() => setAvatarMenuAnchor(null)}
+        PaperProps={{
+          sx: {
+            bgcolor: "#233138",
+            color: "#e9edef",
+            border: "1px solid #2a3942",
+            borderRadius: 2,
+            minWidth: 210,
+            py: 0.5,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+            "& .MuiMenuItem-root": {
+              fontSize: "0.875rem",
+              py: 1,
+              px: 2,
+              gap: 0.5,
+              "&:hover": { bgcolor: "#182229" },
+            },
+          },
+        }}
+      >
+        <MenuItem
+          onClick={() => {
+            setAvatarMenuAnchor(null);
+            setProfileName(me.name);
+            setProfileAbout(me.about || "");
+            setProfileAvatar(me.avatar || "");
+            setProfileOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+            <PersonIcon fontSize="small" />
+          </ListItemIcon>
+          Profile (DP &amp; About)
+        </MenuItem>
+        <MenuItem component={Link} href="/chat/code" onClick={() => setAvatarMenuAnchor(null)}>
+          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+            <CodeIcon fontSize="small" />
+          </ListItemIcon>
+          Code Space
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAvatarMenuAnchor(null);
+            setCreateRoomOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+            <AddIcon fontSize="small" />
+          </ListItemIcon>
+          New Room
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAvatarMenuAnchor(null);
+            setJoinRoomOpen(true);
+          }}
+        >
+          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+            <GroupAddIcon fontSize="small" />
+          </ListItemIcon>
+          Join Room
+        </MenuItem>
+        <MenuItem
+          onClick={(e) => {
+            setNotifAnchor(e.currentTarget);
+            setAvatarMenuAnchor(null);
+          }}
+        >
+          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+            <NotificationsIcon fontSize="small" />
+          </ListItemIcon>
+          Notifications
+        </MenuItem>
+        <Divider sx={{ borderColor: "#2a3942", my: 0.5 }} />
+        <MenuItem
+          sx={{ color: "#f15c6d" }}
+          onClick={() => {
+            localStorage.removeItem("easytools_chat_token");
+            setAvatarMenuAnchor(null);
+            setToken(null);
+            setMe(null);
+            setActiveRoomId(null);
+            setRooms([]);
+            setMessages([]);
+          }}
+        >
+          <ListItemIcon sx={{ color: "#f15c6d", minWidth: 32 }}>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          Logout
+        </MenuItem>
+      </Menu>
+
+      {/* Notification Settings Popover */}
+      <Popover
+        open={Boolean(notifAnchor)}
+        anchorEl={notifAnchor}
+        onClose={() => setNotifAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", p: 2, width: 260 } }}
+      >
+        <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+          Notifications
+        </Typography>
+        <Typography variant="caption" color="#8696a0" sx={{ display: "block", mb: 1.5 }}>
+          Browser permission: <strong>{notifPermission}</strong>
+        </Typography>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          <Button
+            size="small"
+            variant={notifEnabled ? "contained" : "outlined"}
+            onClick={() => setNotifEnabled((p) => !p)}
+            sx={{
+              textTransform: "none",
+              fontWeight: 700,
+              borderColor: "#2a3942",
+              bgcolor: notifEnabled ? "#00a884" : "transparent",
+              color: notifEnabled ? "#111b21" : "#e9edef",
+              "&:hover": { bgcolor: notifEnabled ? "#06cf9c" : "#2a3942" },
+            }}
+          >
+            Desktop Popups: {notifEnabled ? "On" : "Off"}
+          </Button>
+          <Button
+            size="small"
+            variant={soundEnabled ? "contained" : "outlined"}
+            onClick={() => setSoundEnabled((p) => !p)}
+            sx={{
+              textTransform: "none",
+              fontWeight: 700,
+              borderColor: "#2a3942",
+              bgcolor: soundEnabled ? "#00a884" : "transparent",
+              color: soundEnabled ? "#111b21" : "#e9edef",
+              "&:hover": { bgcolor: soundEnabled ? "#06cf9c" : "#2a3942" },
+            }}
+          >
+            Sound Chime: {soundEnabled ? "On" : "Off"}
+          </Button>
+          {notifPermission === "default" && (
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => {
+                if ("Notification" in window) {
+                  Notification.requestPermission()
+                    .then((p) => {
+                      setNotifPermission(p);
+                      setToast(`Notification permission: ${p}`);
+                    })
+                    .catch(() => setToast("Notification request blocked by browser"));
+                }
+              }}
+              sx={{ textTransform: "none", borderColor: "#53bdeb", color: "#53bdeb" }}
+            >
+              Request Permission
+            </Button>
+          )}
+          {notifPermission === "denied" && (
+            <Typography variant="caption" color="#8696a0" sx={{ mt: 0.5 }}>
+              Desktop popups are blocked by your browser (sound still works). Allow Notifications in your address bar site settings on localhost or HTTPS.
+            </Typography>
+          )}
+        </Box>
+      </Popover>
 
       {/* Toast */}
       {toast && (

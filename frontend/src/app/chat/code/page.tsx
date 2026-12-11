@@ -33,6 +33,7 @@ import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
 import SaveIcon from "@mui/icons-material/Save";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DownloadIcon from "@mui/icons-material/Download";
+import SendIcon from "@mui/icons-material/Send";
 import HistoryIcon from "@mui/icons-material/History";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
@@ -770,8 +771,23 @@ export default function CodeSpacePage() {
                   size="small"
                   color="inherit"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(draftContent);
-                    setToast("Copied exact text");
+                    try {
+                      if (navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(draftContent);
+                      } else {
+                        const ta = document.createElement("textarea");
+                        ta.value = draftContent;
+                        ta.style.position = "fixed";
+                        ta.style.opacity = "0";
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand("copy");
+                        document.body.removeChild(ta);
+                      }
+                      setToast("Copied exact text");
+                    } catch {
+                      setToast("Copy failed");
+                    }
                   }}
                 >
                   <ContentCopyIcon fontSize="small" />
@@ -781,6 +797,26 @@ export default function CodeSpacePage() {
               <Tooltip title="Download file">
                 <IconButton size="small" color="inherit" onClick={() => downloadTextFile(activeFile.name, draftContent)}>
                   <DownloadIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              <Tooltip title="Send to Chat">
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  onClick={() => {
+                    sessionStorage.setItem(
+                      "easytools_pending_code_share",
+                      JSON.stringify({
+                        filename: activeFile.name,
+                        language: activeFile.language || "plaintext",
+                        content: draftContent,
+                      })
+                    );
+                    window.location.href = activeSpace?.roomId ? `/chat?roomId=${activeSpace.roomId}` : "/chat";
+                  }}
+                >
+                  <SendIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
 
