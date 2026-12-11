@@ -925,6 +925,9 @@ export default function WhatsAppChatPage() {
       <Box
         sx={{
           flex: 1,
+          minWidth: 0,
+          width: "100%",
+          overflow: "hidden",
           display: { xs: activeRoomId ? "flex" : "none", md: "flex" },
           flexDirection: "column",
           bgcolor: "#0b141a",
@@ -1286,7 +1289,7 @@ export default function WhatsAppChatPage() {
             )}
 
             {/* Messages Area */}
-            <Box sx={{ flex: 1, overflowY: "auto", p: 2, display: "flex", flexDirection: "column", gap: 1 }}>
+            <Box sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", p: { xs: 1.25, md: 2 }, display: "flex", flexDirection: "column", gap: 1 }}>
               {visibleMessages.map((msg) => {
                 const isMine = msg.senderId === me.id;
                 const replyMsg = msg.replyToId ? messages.find((m) => m.id === msg.replyToId) : null;
@@ -1675,7 +1678,7 @@ export default function WhatsAppChatPage() {
                 <TextField
                   size="small"
                   fullWidth
-                  placeholder="Type an E2E encrypted message..."
+                  placeholder="Message..."
                   value={textInput}
                   onChange={(e) => handleTyping(e.target.value)}
                   onPaste={(e) => {
@@ -1693,12 +1696,15 @@ export default function WhatsAppChatPage() {
                   sx={{ bgcolor: "#2a3942", borderRadius: 2, input: { color: "#e9edef" } }}
                 />
               </Box>
-              <IconButton color={recording ? "error" : "inherit"} onClick={toggleVoiceRecording}>
-                {recording ? <StopIcon /> : <MicIcon />}
-              </IconButton>
-              <IconButton color="primary" onClick={handleSendMessage}>
-                <SendIcon />
-              </IconButton>
+              {!textInput.trim() && !pendingFile ? (
+                <IconButton size="small" color={recording ? "error" : "inherit"} onClick={toggleVoiceRecording}>
+                  {recording ? <StopIcon /> : <MicIcon />}
+                </IconButton>
+              ) : (
+                <IconButton size="small" sx={{ color: "#00a884" }} onClick={handleSendMessage}>
+                  <SendIcon />
+                </IconButton>
+              )}
             </Box>
           </>
         )}

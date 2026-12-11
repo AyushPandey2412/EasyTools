@@ -23,6 +23,7 @@ export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: str
   return (
     <Box
       sx={{
+        width: "100%",
         minHeight: "100vh",
         position: "relative",
         overflow: "hidden",
@@ -180,6 +181,7 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
   return (
     <Box
       sx={{
+        width: "100%",
         minHeight: "100vh",
         position: "relative",
         overflow: "hidden",
