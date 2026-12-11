@@ -200,6 +200,15 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid update" });
+    if (parsed.data.togglePin) {
+      const target = chatStore.rooms[roomId];
+      if (target && !target.pinnedBy.includes(userId)) {
+        const pinnedCount = Object.values(chatStore.rooms).filter((r) => r.pinnedBy.includes(userId)).length;
+        if (pinnedCount >= 3) {
+          return reply.status(400).send({ success: false, message: "You can pin up to 3 chats" });
+        }
+      }
+    }
     const room = ChatService.updateRoomSettings(userId, roomId, parsed.data);
     return { success: true, data: room };
   });

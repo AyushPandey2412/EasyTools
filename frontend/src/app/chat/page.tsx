@@ -997,8 +997,12 @@ export default function WhatsAppChatPage() {
                 <IconButton
                   color="inherit"
                   onClick={async () => {
-                    await chatFetch(`/rooms/${activeRoom.id}`, { method: "PUT", body: JSON.stringify({ togglePin: true }) }, token);
-                    refreshRooms();
+                    try {
+                      await chatFetch(`/rooms/${activeRoom.id}`, { method: "PUT", body: JSON.stringify({ togglePin: true }) }, token);
+                      refreshRooms();
+                    } catch (err) {
+                      setToast(err instanceof Error ? err.message : "You can pin up to 3 chats");
+                    }
                   }}
                 >
                   <PushPinIcon color={activeRoom.pinnedBy.includes(me.id) ? "success" : "inherit"} />
