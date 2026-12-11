@@ -215,6 +215,17 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     return { success: true, data: room };
   });
 
+  fastify.post("/rooms/:roomId/leave", async (request, reply) => {
+    const userId = requireChatAuth(request, reply);
+    if (!userId) return;
+    const { roomId } = request.params as { roomId: string };
+    const room = chatStore.rooms[roomId];
+    if (!room) return reply.status(404).send({ success: false, message: "Room not found" });
+    room.memberIds = room.memberIds.filter((id) => id !== userId);
+    room.adminIds = room.adminIds.filter((id) => id !== userId);
+    return { success: true, data: { left: true } };
+  });
+
   fastify.get("/rooms/:roomId/messages", async (request, reply) => {
     const userId = requireChatAuth(request, reply);
     if (!userId) return;

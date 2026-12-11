@@ -820,6 +820,28 @@ export default function CodeSpacePage() {
                 </IconButton>
               </Tooltip>
 
+              {canEdit && (
+                <Tooltip title="Delete file">
+                  <IconButton
+                    size="small"
+                    sx={{ color: "#f85149" }}
+                    onClick={async () => {
+                      if (!activeSpaceId || !token) return;
+                      try {
+                        await chatFetch(`/code/spaces/${activeSpaceId}/nodes/${activeFile.id}`, { method: "DELETE" }, token);
+                        setNodes((prev) => prev.filter((n) => n.id !== activeFile.id));
+                        setActiveFileId(null);
+                        setToast(`Deleted ${activeFile.name}`);
+                      } catch (err) {
+                        setToast(err instanceof Error ? err.message : "Failed to delete file");
+                      }
+                    }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+
               <Tooltip title="Version History">
                 <IconButton
                   size="small"

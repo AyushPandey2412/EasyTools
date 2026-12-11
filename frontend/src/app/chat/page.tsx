@@ -197,6 +197,7 @@ export default function WhatsAppChatPage() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [viewerMedia, setViewerMedia] = useState<MediaAttachment | null>(null);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
+  const [renameRoomName, setRenameRoomName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>("granted");
   const [notifEnabled, setNotifEnabled] = useState(true);
@@ -538,6 +539,7 @@ export default function WhatsAppChatPage() {
         saveRoomKey(room.id, key);
       }
       setJoinRoomOpen(false);
+      setCreateRoomOpen(false);
       setJoinCode("");
       setJoinPassword("");
       await refreshRooms();
@@ -1074,7 +1076,13 @@ export default function WhatsAppChatPage() {
                   <ArrowBackIcon />
                 </IconButton>
                 <Avatar sx={{ bgcolor: "#00a884" }}>{activeRoom.name[0]?.toUpperCase()}</Avatar>
-                <Box sx={{ cursor: "pointer" }} onClick={() => setRoomInfoOpen(true)}>
+                <Box
+                  sx={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setRenameRoomName(activeRoom?.name || "");
+                    setRoomInfoOpen(true);
+                  }}
+                >
                   <Typography variant="subtitle1" fontWeight="bold">
                     {activeRoom.name}
                   </Typography>
@@ -1608,6 +1616,12 @@ export default function WhatsAppChatPage() {
                 size="small"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleJoinRoom();
+                  }
+                }}
                 fullWidth
                 sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef", fontFamily: "monospace" }, label: { color: "#8696a0" } }}
               />
@@ -1651,6 +1665,12 @@ export default function WhatsAppChatPage() {
                     size="small"
                     value={newRoomName}
                     onChange={(e) => setNewRoomName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleCreateRoom();
+                      }
+                    }}
                     fullWidth
                     sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
                   />
@@ -1660,6 +1680,12 @@ export default function WhatsAppChatPage() {
                     type="password"
                     value={newRoomPassword}
                     onChange={(e) => setNewRoomPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleCreateRoom();
+                      }
+                    }}
                     fullWidth
                     sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
                   />
@@ -1712,18 +1738,115 @@ export default function WhatsAppChatPage() {
       </Dialog>
 
       {/* Room Info & Settings Dialog */}
-      <Dialog open={roomInfoOpen} onClose={() => setRoomInfoOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Room Settings</DialogTitle>
-        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <Dialog
+        open={roomInfoOpen}
+        onClose={() => setRoomInfoOpen(false)}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            bgcolor: "#111b21",
+            color: "#e9edef",
+            border: "1px solid #2a3942",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+          Room Settings
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
+          {activeRoom && activeRoom.type !== "direct" && activeRoom.adminIds?.includes(me.id) && (
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              <TextField
+                label="Group Name"
+                size="small"
+                fullWidth
+                value={renameRoomName}
+                onChange={(e) => setRenameRoomName(e.target.value)}
+                onKeyDown={async (e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (!renameRoomName.trim() || renameRoomName.trim() === activeRoom.name) return;
+                  try {
+                    await chatFetch(
+                      `/rooms/${activeRoom.id}`,
+                      { method: "PUT", body: JSON.stringify({ name: renameRoomName.trim() }) },
+                      token
+                    );
+                    await refreshRooms();
+                    setToast("Group renamed");
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "Failed to rename group");
+                  }
+                }}
+                placeholder={activeRoom.name}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    bgcolor: "#202c33",
+                    color: "#e9edef",
+                    "& fieldset": { borderColor: "#2a3942" },
+                    "&:hover fieldset": { borderColor: "#00a884" },
+                    "&.Mui-focused fieldset": { borderColor: "#00a884" },
+                  },
+                  "& .MuiInputLabel-root": { color: "#8696a0" },
+                  "& .MuiInputLabel-root.Mui-focused": { color: "#00a884" },
+                }}
+              />
+              <Button
+                variant="contained"
+                size="small"
+                disabled={!renameRoomName.trim() || renameRoomName.trim() === activeRoom.name}
+                sx={{
+                  bgcolor: "#00a884",
+                  color: "#111b21",
+                  fontWeight: 700,
+                  textTransform: "none",
+                  "&:hover": { bgcolor: "#06cf9c" },
+                  "&.Mui-disabled": { bgcolor: "#202c33", color: "#667781" },
+                }}
+                onClick={async () => {
+                  try {
+                    await chatFetch(
+                      `/rooms/${activeRoom.id}`,
+                      { method: "PUT", body: JSON.stringify({ name: renameRoomName.trim() }) },
+                      token
+                    );
+                    await refreshRooms();
+                    setToast("Group renamed");
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "Failed to rename group");
+                  }
+                }}
+              >
+                Save
+              </Button>
+            </Box>
+          )}
           {activeRoom?.code && (
             <Typography variant="body2">
               Join Code: <strong>{activeRoom.code}</strong> (expires in 24h)
             </Typography>
           )}
-          <Typography variant="subtitle2">Disappearing Messages</Typography>
+          <Typography variant="subtitle2" color="#8696a0">
+            Disappearing Messages
+          </Typography>
           <Select
             size="small"
             value={activeRoom?.disappearingTimer || "off"}
+            MenuProps={{
+              PaperProps: {
+                sx: { bgcolor: "#233138", color: "#e9edef", border: "1px solid #2a3942" },
+              },
+            }}
+            sx={{
+              bgcolor: "#202c33",
+              color: "#e9edef",
+              "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
+              "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
+              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
+              "& .MuiSvgIcon-root": { color: "#8696a0" },
+            }}
             onChange={async (e) => {
               if (!activeRoom) return;
               await chatFetch(
@@ -1738,30 +1861,77 @@ export default function WhatsAppChatPage() {
             <MenuItem value="24h">24 Hours</MenuItem>
             <MenuItem value="7d">7 Days</MenuItem>
           </Select>
-          <Divider />
-          <Typography variant="subtitle2">Members ({activeRoom?.members?.length || 0})</Typography>
+          <Divider sx={{ borderColor: "#222e35" }} />
+          <Typography variant="subtitle2" color="#8696a0">
+            Members ({activeRoom?.members?.length || 0})
+          </Typography>
           {activeRoom?.members?.map((m) => (
             <Box key={m.id} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <Typography variant="body2">
                 {m.name} {m.online ? "🟢" : ""}
               </Typography>
               {m.id !== me.id && (
-                <Button
-                  size="small"
-                  color="error"
-                  onClick={async () => {
-                    await chatFetch("/users/block", { method: "POST", body: JSON.stringify({ targetUserId: m.id }) }, token);
-                    setToast(`Updated block status for ${m.name}`);
-                  }}
-                >
-                  Block
-                </Button>
+                <Box sx={{ display: "flex", gap: 0.5 }}>
+                  {activeRoom?.adminIds?.includes(me.id) && activeRoom.type !== "direct" && (
+                    <Button
+                      size="small"
+                      color="warning"
+                      onClick={async () => {
+                        try {
+                          await chatFetch(
+                            `/rooms/${activeRoom.id}/members`,
+                            { method: "POST", body: JSON.stringify({ targetUserId: m.id, action: "remove" }) },
+                            token
+                          );
+                          await refreshRooms();
+                          setToast(`Removed ${m.name}`);
+                        } catch (err) {
+                          setToast(err instanceof Error ? err.message : "Failed to remove member");
+                        }
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={async () => {
+                      await chatFetch("/users/block", { method: "POST", body: JSON.stringify({ targetUserId: m.id }) }, token);
+                      setToast(`Updated block status for ${m.name}`);
+                    }}
+                  >
+                    Block
+                  </Button>
+                </Box>
               )}
             </Box>
           ))}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRoomInfoOpen(false)}>Close</Button>
+        <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2, pt: 1.5, borderTop: "1px solid #222e35" }}>
+          {activeRoom && !(activeRoom.type === "direct" && activeRoom.memberIds.length === 1) ? (
+            <Button
+              sx={{ color: "#f15c6d", textTransform: "none", fontWeight: 600 }}
+              onClick={async () => {
+                try {
+                  await chatFetch(`/rooms/${activeRoom.id}/leave`, { method: "POST", body: "{}" }, token);
+                  setRoomInfoOpen(false);
+                  setActiveRoomId(null);
+                  await refreshRooms();
+                  setToast(`Left ${activeRoom.name}`);
+                } catch (err) {
+                  setToast(err instanceof Error ? err.message : "Failed to leave group");
+                }
+              }}
+            >
+              Leave Group
+            </Button>
+          ) : (
+            <Box />
+          )}
+          <Button onClick={() => setRoomInfoOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Close
+          </Button>
         </DialogActions>
       </Dialog>
 
@@ -2135,8 +2305,8 @@ export default function WhatsAppChatPage() {
           Join Room
         </MenuItem>
         <MenuItem
-          onClick={(e) => {
-            setNotifAnchor(e.currentTarget);
+          onClick={() => {
+            setNotifAnchor(avatarMenuAnchor);
             setAvatarMenuAnchor(null);
           }}
         >
