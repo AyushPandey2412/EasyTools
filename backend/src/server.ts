@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { env } from "./config/env.js";
 import { sequelize } from "./db/sequelize.js";
+import { initChatSocket } from "./features/chat/chat.socket.js";
 
 async function startServer() {
   const app = await buildApp();
@@ -22,6 +23,7 @@ async function startServer() {
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 
   try {
+    initChatSocket(app.server);
     await app.listen({ port: env.PORT, host: env.HOST });
     console.log(`🚀 Server listening on http://${env.HOST}:${env.PORT}`);
   } catch (err) {

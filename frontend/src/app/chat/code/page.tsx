@@ -1,0 +1,1340 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { io, type Socket } from "socket.io-client";
+import "highlight.js/styles/github-dark.css";
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
+  MenuItem,
+  Select,
+  Switch,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import FolderIcon from "@mui/icons-material/Folder";
+import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+import AddIcon from "@mui/icons-material/Add";
+import CreateNewFolderIcon from "@mui/icons-material/CreateNewFolder";
+import SaveIcon from "@mui/icons-material/Save";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DownloadIcon from "@mui/icons-material/Download";
+import HistoryIcon from "@mui/icons-material/History";
+import DeleteIcon from "@mui/icons-material/Delete";
+import EditIcon from "@mui/icons-material/Edit";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import MenuIcon from "@mui/icons-material/Menu";
+import PeopleIcon from "@mui/icons-material/People";
+import ShareIcon from "@mui/icons-material/Share";
+import GroupAddIcon from "@mui/icons-material/GroupAdd";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { chatFetch } from "@/features/chat/api";
+import {
+  detectLanguage,
+  downloadTextFile,
+  getTextStats,
+  highlightLineHtml,
+  SUPPORTED_LANGUAGES,
+} from "@/features/chat/codeUtils";
+
+type CodeRole = "owner" | "editor" | "viewer";
+type CodeNodeKind = "code" | "prompt" | "note";
+
+interface CodeSpace {
+  id: string;
+  name: string;
+  ownerId: string;
+  roomId?: string;
+  shareCode?: string;
+  members: { userId: string; role: CodeRole }[];
+  myRole: CodeRole;
+  createdAt: string;
+}
+
+interface CodeNode {
+  id: string;
+  spaceId: string;
+  parentId: string | null;
+  type: "folder" | "file";
+  name: string;
+  kind?: CodeNodeKind;
+  language?: string;
+  content?: string;
+  size: number;
+  version: number;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+interface CodeVersion {
+  id: string;
+  nodeId: string;
+  version: number;
+  content: string;
+  by: string;
+  byName: string;
+  ts: string;
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
+
+const LANG_TO_EXT: Record<string, string> = {
+  plaintext: "txt",
+  typescript: "ts",
+  javascript: "js",
+  python: "py",
+  sql: "sql",
+  json: "json",
+  yaml: "yaml",
+  html: "html",
+  css: "css",
+  bash: "sh",
+  java: "java",
+  go: "go",
+  rust: "rs",
+  php: "php",
+  c: "c",
+  cpp: "cpp",
+  csharp: "cs",
+  ruby: "rb",
+  markdown: "md",
+};
+
+export default function CodeSpacePage() {
+  const [token, setToken] = useState<string | null>(null);
+  const [spaces, setSpaces] = useState<CodeSpace[]>([]);
+  const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
+  const [nodes, setNodes] = useState<CodeNode[]>([]);
+  const [activeFileId, setActiveFileId] = useState<string | null>(null);
+
+  // Editor state (exact text, never auto-formatted)
+  const [draftContent, setDraftContent] = useState("");
+  const [loadedVersion, setLoadedVersion] = useState<number>(1);
+  const [dirty, setDirty] = useState(false);
+  const [viewMode, setViewMode] = useState<"edit" | "view">("edit");
+  const [wrapLines, setWrapLines] = useState(false);
+  const [useTabs, setUseTabs] = useState(false);
+  const [tabSize, setTabSize] = useState<2 | 4>(2);
+  const [autoIndent, setAutoIndent] = useState(true);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [escPressed, setEscPressed] = useState(false);
+
+  // Search, Presence, History, Conflict, Dialogs
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<CodeNode[] | null>(null);
+  const [presenceMsg, setPresenceMsg] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<CodeVersion[]>([]);
+  const [previewVersion, setPreviewVersion] = useState<CodeVersion | null>(null);
+  const [conflictNode, setConflictNode] = useState<CodeNode | null>(null);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Create Space / Node Dialogs
+  const [newSpaceOpen, setNewSpaceOpen] = useState(false);
+  const [newSpaceName, setNewSpaceName] = useState("");
+  const [linkRoomId, setLinkRoomId] = useState<string | undefined>(undefined);
+  const [newNodeOpen, setNewNodeOpen] = useState<{ type: "file" | "folder"; parentId: string | null } | null>(null);
+  const [newNodeName, setNewNodeName] = useState("");
+  const [newNodeKind, setNewNodeKind] = useState<CodeNodeKind>("code");
+  const [quickFilename, setQuickFilename] = useState("");
+  const [quickKind, setQuickKind] = useState<CodeNodeKind>("code");
+  const [quickContent, setQuickContent] = useState("");
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [memberUserId, setMemberUserId] = useState("");
+  const [memberRole, setMemberRole] = useState<CodeRole>("editor");
+  const [joinSpaceOpen, setJoinSpaceOpen] = useState(false);
+  const [joinSpaceCode, setJoinSpaceCode] = useState("");
+
+  const socketRef = useRef<Socket | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const activeSpace = useMemo(() => spaces.find((s) => s.id === activeSpaceId) || null, [spaces, activeSpaceId]);
+  const activeFile = useMemo(() => nodes.find((n) => n.id === activeFileId && n.type === "file") || null, [nodes, activeFileId]);
+  const canEdit = activeSpace?.myRole === "owner" || activeSpace?.myRole === "editor";
+  const stats = useMemo(() => getTextStats(draftContent, cursorPos), [draftContent, cursorPos]);
+
+  useEffect(() => {
+    const savedToken = localStorage.getItem("easytools_chat_token");
+    if (!savedToken) return;
+    setToken(savedToken);
+
+    const params = new URLSearchParams(window.location.search);
+    const roomId = params.get("roomId") || undefined;
+    const spaceCode = params.get("spaceCode") || undefined;
+    if (roomId) setLinkRoomId(roomId);
+    if (spaceCode) {
+      chatFetch<CodeSpace>("/code/spaces/join", { method: "POST", body: JSON.stringify({ code: spaceCode }) }, savedToken)
+        .then((joined) => {
+          setSpaces((prev) => (prev.some((s) => s.id === joined.id) ? prev : [joined, ...prev]));
+          setActiveSpaceId(joined.id);
+          setToast(`Joined space "${joined.name}"`);
+        })
+        .catch(() => {});
+    }
+
+    chatFetch<CodeSpace[]>("/code/spaces", {}, savedToken)
+      .then((list) => {
+        setSpaces(list);
+        if (roomId) {
+          const linked = list.find((s) => s.roomId === roomId);
+          if (linked) setActiveSpaceId(linked.id);
+          else setNewSpaceOpen(true);
+        } else if (list.length > 0) {
+          setActiveSpaceId(list[0].id);
+        }
+      })
+      .catch((err) => setToast(err instanceof Error ? err.message : "Failed to load spaces"));
+  }, []);
+
+  const loadNodes = async (spaceId: string, authToken = token) => {
+    if (!authToken) return;
+    const list = await chatFetch<CodeNode[]>(`/code/spaces/${spaceId}/nodes`, {}, authToken);
+    setNodes(list);
+  };
+
+  useEffect(() => {
+    if (!activeSpaceId || !token) return;
+    loadNodes(activeSpaceId, token);
+
+    const socket = io(API_BASE, { auth: { token } });
+    socketRef.current = socket;
+    socket.emit("codespace:join", activeSpaceId);
+
+    socket.on("codespace:tree:refresh", ({ spaceId }) => {
+      if (spaceId === activeSpaceId) loadNodes(activeSpaceId, token);
+    });
+
+    socket.on("codespace:presence:update", ({ spaceId, nodeId, name, mode }) => {
+      if (spaceId === activeSpaceId && nodeId === activeFileId) {
+        setPresenceMsg(`${name} is ${mode} this file`);
+      }
+    });
+
+    return () => {
+      socket.emit("codespace:leave", activeSpaceId);
+      socket.disconnect();
+    };
+  }, [activeSpaceId, token, activeFileId]);
+
+  const openFile = (node: CodeNode) => {
+    if (dirty && !window.confirm("You have unsaved changes. Discard them?")) return;
+    setActiveFileId(node.id);
+    setDraftContent(node.content ?? "");
+    setLoadedVersion(node.version);
+    setDirty(false);
+    setPresenceMsg(null);
+    setMobileDrawerOpen(false);
+    if (activeSpaceId) {
+      socketRef.current?.emit("codespace:presence", {
+        spaceId: activeSpaceId,
+        nodeId: node.id,
+        mode: canEdit && viewMode === "edit" ? "editing" : "viewing",
+      });
+    }
+  };
+
+  const handleSave = async (forceOverwrite = false) => {
+    if (!activeSpaceId || !activeFile || !canEdit) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/chat/code/spaces/${activeSpaceId}/nodes/${activeFile.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          content: draftContent,
+          expectedVersion: forceOverwrite ? undefined : loadedVersion,
+        }),
+      });
+      const json = await res.json();
+      if (res.status === 409 && json.conflictNode) {
+        setConflictNode(json.conflictNode as CodeNode);
+        return;
+      }
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Save failed");
+      }
+      const updated = json.data as CodeNode;
+      setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+      setLoadedVersion(updated.version);
+      setDirty(false);
+      setConflictNode(null);
+      socketRef.current?.emit("codespace:tree:changed", activeSpaceId);
+      setToast("Saved");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Save failed");
+    }
+  };
+
+  // Ctrl+S / Cmd+S shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSave(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    if (e.key === "Escape") {
+      setEscPressed(true);
+      return;
+    }
+    if (escPressed && e.key === "Tab") {
+      setEscPressed(false);
+      return; // Accessibility: allow leaving textarea
+    }
+    setEscPressed(false);
+
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const indent = useTabs ? "\t" : " ".repeat(tabSize);
+
+      if (e.shiftKey) {
+        const lineStart = draftContent.lastIndexOf("\n", start - 1) + 1;
+        const linePrefix = draftContent.slice(lineStart, start);
+        let removeLen = 0;
+        if (linePrefix.startsWith("\t")) removeLen = 1;
+        else {
+          const spaces = linePrefix.match(/^ +/)?.[0].length || 0;
+          removeLen = Math.min(spaces, tabSize);
+        }
+        if (removeLen > 0) {
+          const next = draftContent.slice(0, lineStart) + draftContent.slice(lineStart + removeLen);
+          setDraftContent(next);
+          setDirty(true);
+          requestAnimationFrame(() => {
+            el.selectionStart = el.selectionEnd = Math.max(lineStart, start - removeLen);
+          });
+        }
+      } else {
+        const next = draftContent.slice(0, start) + indent + draftContent.slice(end);
+        setDraftContent(next);
+        setDirty(true);
+        requestAnimationFrame(() => {
+          el.selectionStart = el.selectionEnd = start + indent.length;
+        });
+      }
+      return;
+    }
+
+    if (e.key === "Enter" && autoIndent) {
+      e.preventDefault();
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const lineStart = draftContent.lastIndexOf("\n", start - 1) + 1;
+      const currentLine = draftContent.slice(lineStart, start);
+      const leadingIndent = currentLine.match(/^[ \t]*/)?.[0] || "";
+      const eol = draftContent.includes("\r\n") ? "\r\n" : "\n";
+      const insert = eol + leadingIndent;
+      const next = draftContent.slice(0, start) + insert + draftContent.slice(end);
+      setDraftContent(next);
+      setDirty(true);
+      requestAnimationFrame(() => {
+        el.selectionStart = el.selectionEnd = start + insert.length;
+      });
+    }
+  };
+
+  const handleDownloadZip = async (folderId?: string) => {
+    if (!activeSpaceId || !token) return;
+    try {
+      const url = `${API_BASE}/api/v1/chat/code/spaces/${activeSpaceId}/zip${folderId ? `?folderId=${folderId}` : ""}`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        const errText = await res.text();
+        setToast(`ZIP failed (${res.status}): ${errText}`);
+        return;
+      }
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = dlUrl;
+      a.download = `${activeSpace?.name || "codespace"}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(dlUrl);
+    } catch (err) {
+      setToast(`ZIP error: ${err instanceof Error ? err.message : "Network error"}`);
+    }
+  };
+
+  const renderTree = (parentId: string | null = null, depth = 0) => {
+    const items = (searchResults ?? nodes).filter((n) => (searchResults ? true : n.parentId === parentId));
+    if (searchResults && parentId !== null) return null;
+
+    return items.map((node) => (
+      <Box key={node.id}>
+        <ListItemButton
+          selected={node.id === activeFileId}
+          onClick={() => (node.type === "file" ? openFile(node) : null)}
+          sx={{ pl: 1.5 + depth * 2, py: 0.5, "&.Mui-selected": { bgcolor: "#2a3942" } }}
+        >
+          {node.type === "folder" ? (
+            <FolderIcon sx={{ fontSize: 18, mr: 1, color: "#53bdeb" }} />
+          ) : (
+            <InsertDriveFileIcon sx={{ fontSize: 18, mr: 1, color: "#8696a0" }} />
+          )}
+          <Typography variant="body2" noWrap sx={{ flex: 1 }}>
+            {node.name}
+          </Typography>
+          {node.type === "folder" && canEdit && (
+            <IconButton
+              size="small"
+              onClick={(e) => {
+                e.stopPropagation();
+                setNewNodeOpen({ type: "file", parentId: node.id });
+              }}
+              sx={{ color: "#8696a0", p: 0.25 }}
+            >
+              <AddIcon fontSize="small" />
+            </IconButton>
+          )}
+          {canEdit && (
+            <IconButton
+              size="small"
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (!activeSpaceId) return;
+                await chatFetch(`/code/spaces/${activeSpaceId}/nodes/${node.id}`, { method: "DELETE" }, token);
+                if (activeFileId === node.id) setActiveFileId(null);
+                await loadNodes(activeSpaceId);
+                socketRef.current?.emit("codespace:tree:changed", activeSpaceId);
+              }}
+              sx={{ color: "#8696a0", p: 0.25 }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
+        </ListItemButton>
+        {node.type === "folder" && !searchResults && renderTree(node.id, depth + 1)}
+      </Box>
+    ));
+  };
+
+  if (!token) {
+    return (
+      <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", bgcolor: "#111b21", color: "#e9edef", gap: 2 }}>
+        <Typography variant="h6">Please sign in to EasyTools Chat first</Typography>
+        <Button component={Link} href="/chat" variant="contained">
+          Go to Chat Login
+        </Button>
+      </Box>
+    );
+  }
+
+  const sidebarContent = (
+    <Box sx={{ width: 290, height: "100%", display: "flex", flexDirection: "column", bgcolor: "#111b21", color: "#e9edef" }}>
+      <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#202c33" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <IconButton component={Link} href="/chat" size="small" color="inherit">
+            <ArrowBackIcon fontSize="small" />
+          </IconButton>
+          <Typography variant="subtitle1" fontWeight="bold">
+            Code Space
+          </Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 0.5 }}>
+          <Tooltip title="Join Space by Code">
+            <IconButton size="small" color="inherit" onClick={() => setJoinSpaceOpen(true)}>
+              <GroupAddIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="New Space">
+            <IconButton size="small" color="inherit" onClick={() => { setLinkRoomId(undefined); setNewSpaceOpen(true); }}>
+              <AddIcon />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      {/* Space Selector */}
+      <Box sx={{ p: 1 }}>
+        <Select
+          size="small"
+          fullWidth
+          displayEmpty
+          value={activeSpaceId || ""}
+          renderValue={(val) => {
+            if (!val) return <span style={{ color: "#8696a0" }}>Select or create a space</span>;
+            const sp = spaces.find((s) => s.id === val);
+            return sp ? `${sp.name} (${sp.myRole})` : val;
+          }}
+          onChange={(e) => {
+            setActiveSpaceId(e.target.value);
+            setActiveFileId(null);
+            setDirty(false);
+          }}
+          MenuProps={{
+            PaperProps: {
+              sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" },
+            },
+          }}
+          sx={{ bgcolor: "#202c33", color: "#e9edef", "& .MuiSvgIcon-root": { color: "#8696a0" } }}
+        >
+          {spaces.map((s) => (
+            <MenuItem key={s.id} value={s.id}>
+              {s.name} ({s.myRole})
+            </MenuItem>
+          ))}
+        </Select>
+      </Box>
+
+      {/* Space Actions & Search */}
+      {activeSpace && (
+        <Box sx={{ px: 1.5, pb: 1.5, display: "flex", flexDirection: "column", gap: 1.2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <Typography variant="caption" sx={{ color: "#8696a0", fontWeight: 700, letterSpacing: 0.8 }}>
+              EXPLORER
+            </Typography>
+            <Box sx={{ display: "flex", gap: 0.5 }}>
+              {canEdit && (
+                <>
+                  <Tooltip title="New File">
+                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "file", parentId: null })} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                      <AddIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </Tooltip>
+                  <Tooltip title="New Folder">
+                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "folder", parentId: null })} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                      <CreateNewFolderIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </Tooltip>
+                </>
+              )}
+              <Tooltip title="Download Space ZIP">
+                <IconButton size="small" onClick={() => handleDownloadZip()} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                  <ArchiveIcon sx={{ fontSize: 16 }} />
+                </IconButton>
+              </Tooltip>
+              {activeSpace.shareCode && (
+                <Tooltip title={`Share Code: ${activeSpace.shareCode} (Click to copy link)`}>
+                  <IconButton
+                    size="small"
+                    onClick={async () => {
+                      const url = `${window.location.origin}/chat/code?spaceCode=${activeSpace.shareCode}`;
+                      try {
+                        await navigator.clipboard.writeText(url);
+                      } catch {
+                        // ignore
+                      }
+                      setToast(`Code: ${activeSpace.shareCode} • Link copied!`);
+                    }}
+                    sx={{ color: "#00a884", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}
+                  >
+                    <ShareIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {activeSpace.myRole === "owner" && (
+                <Tooltip title="Manage Members">
+                  <IconButton size="small" onClick={() => setMembersOpen(true)} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                    <PeopleIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+          </Box>
+          <TextField
+            size="small"
+            placeholder="Search files & content..."
+            value={searchQuery}
+            onChange={async (e) => {
+              const q = e.target.value;
+              setSearchQuery(q);
+              if (!q.trim()) {
+                setSearchResults(null);
+              } else {
+                const res = await chatFetch<CodeNode[]>(
+                  `/code/spaces/${activeSpace.id}/search?q=${encodeURIComponent(q)}`,
+                  {},
+                  token
+                );
+                setSearchResults(res);
+              }
+            }}
+            sx={{
+              bgcolor: "#202c33",
+              borderRadius: 2,
+              "& fieldset": { borderColor: "#2a3942" },
+              input: { color: "#e9edef", fontSize: "0.8rem" },
+            }}
+          />
+        </Box>
+      )}
+
+      <Divider sx={{ borderColor: "#222e35" }} />
+      <List dense sx={{ flex: 1, overflowY: "auto" }}>
+        {renderTree(null, 0)}
+      </List>
+    </Box>
+  );
+
+  const effectiveLanguage =
+    activeFile?.language ||
+    (activeFile ? detectLanguage(activeFile.name, draftContent, activeFile.kind) : "plaintext");
+
+  return (
+    <Box sx={{ height: "100vh", display: "flex", bgcolor: "#0b141a", color: "#e9edef", overflow: "hidden" }}>
+      {/* Desktop Sidebar */}
+      {!sidebarCollapsed && (
+        <Box sx={{ display: { xs: "none", md: "block" }, borderRight: "1px solid #222e35" }}>{sidebarContent}</Box>
+      )}
+
+      {/* Mobile Drawer */}
+      <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)} sx={{ display: { md: "none" } }}>
+        {sidebarContent}
+      </Drawer>
+
+      {/* Main Editor / Viewer Area */}
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+        {/* Top Bar */}
+        <Box sx={{ p: 1, bgcolor: "#202c33", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <IconButton sx={{ display: { md: "none" }, color: "inherit" }} onClick={() => setMobileDrawerOpen(true)}>
+              <MenuIcon />
+            </IconButton>
+            <Tooltip title={sidebarCollapsed ? "Show Sidebar" : "Collapse Sidebar"}>
+              <IconButton sx={{ display: { xs: "none", md: "inline-flex" }, color: "inherit" }} onClick={() => setSidebarCollapsed((p) => !p)}>
+                {sidebarCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+              </IconButton>
+            </Tooltip>
+            {activeFile ? (
+              <>
+                <Typography variant="subtitle1" fontFamily="monospace" fontWeight="bold">
+                  {activeFile.name}
+                </Typography>
+                {dirty && <Chip size="small" label="Unsaved changes" color="warning" sx={{ height: 20 }} />}
+                {presenceMsg && <Chip size="small" label={presenceMsg} color="info" sx={{ height: 20 }} />}
+              </>
+            ) : (
+              <Typography variant="subtitle1" color="#8696a0">
+                Select or create a file
+              </Typography>
+            )}
+          </Box>
+
+          {activeFile && (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+              <Select
+                size="small"
+                value={activeFile.kind || "code"}
+                disabled={!canEdit}
+                MenuProps={{
+                  PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" } },
+                }}
+                onChange={async (e) => {
+                  if (!activeSpaceId) return;
+                  const kind = e.target.value as CodeNodeKind;
+                  const baseName = activeFile.name.includes(".")
+                    ? activeFile.name.slice(0, activeFile.name.lastIndexOf("."))
+                    : activeFile.name;
+                  const newName =
+                    kind === "prompt" || kind === "note"
+                      ? `${baseName}.md`
+                      : `${baseName}.${LANG_TO_EXT[effectiveLanguage] || "ts"}`;
+                  const newLang = kind === "prompt" || kind === "note" ? "plaintext" : effectiveLanguage;
+                  const updated = await chatFetch<CodeNode>(
+                    `/code/spaces/${activeSpaceId}/nodes/${activeFile.id}`,
+                    { method: "PUT", body: JSON.stringify({ kind, name: newName, language: newLang }) },
+                    token
+                  );
+                  setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+                }}
+                sx={{
+                  color: "#e9edef",
+                  bgcolor: "#111b21",
+                  borderRadius: 1.5,
+                  height: 32,
+                  fontSize: "0.8rem",
+                  "& fieldset": { borderColor: "#2a3942" },
+                  "& .MuiSvgIcon-root": { color: "#8696a0" },
+                }}
+              >
+                <MenuItem value="code">Code</MenuItem>
+                <MenuItem value="prompt">Prompt</MenuItem>
+                <MenuItem value="note">Note</MenuItem>
+              </Select>
+
+              <Select
+                size="small"
+                value={effectiveLanguage}
+                disabled={!canEdit || activeFile.kind === "prompt" || activeFile.kind === "note"}
+                MenuProps={{
+                  PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942", maxHeight: 320 } },
+                }}
+                onChange={async (e) => {
+                  if (!activeSpaceId) return;
+                  const newLang = e.target.value;
+                  const newExt = LANG_TO_EXT[newLang];
+                  const baseName = activeFile.name.includes(".")
+                    ? activeFile.name.slice(0, activeFile.name.lastIndexOf("."))
+                    : activeFile.name;
+                  const newName = newExt ? `${baseName}.${newExt}` : activeFile.name;
+
+                  const updated = await chatFetch<CodeNode>(
+                    `/code/spaces/${activeSpaceId}/nodes/${activeFile.id}`,
+                    { method: "PUT", body: JSON.stringify({ language: newLang, name: newName }) },
+                    token
+                  );
+                  setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+                }}
+                sx={{
+                  color: "#e9edef",
+                  bgcolor: "#111b21",
+                  borderRadius: 1.5,
+                  height: 32,
+                  fontSize: "0.8rem",
+                  "& fieldset": { borderColor: "#2a3942" },
+                  "& .MuiSvgIcon-root": { color: "#8696a0" },
+                }}
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <MenuItem key={l} value={l}>
+                    {l}
+                  </MenuItem>
+                ))}
+              </Select>
+
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={viewMode === "edit" ? <VisibilityIcon /> : <EditIcon />}
+                onClick={() => setViewMode((m) => (m === "edit" ? "view" : "edit"))}
+                sx={{
+                  borderColor: "#2a3942",
+                  color: "#e9edef",
+                  textTransform: "none",
+                  borderRadius: 1.5,
+                  "&:hover": { borderColor: "#00a884", color: "#00a884" },
+                }}
+              >
+                {viewMode === "edit" ? "View" : "Edit"}
+              </Button>
+
+              {canEdit && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  startIcon={<SaveIcon />}
+                  onClick={() => handleSave(false)}
+                  disabled={!dirty}
+                  sx={{
+                    bgcolor: "#00a884",
+                    color: "#111b21",
+                    fontWeight: 700,
+                    textTransform: "none",
+                    borderRadius: 1.5,
+                    "&:hover": { bgcolor: "#06cf9c" },
+                    "&.Mui-disabled": { bgcolor: "#2a3942", color: "#8696a0" },
+                  }}
+                >
+                  Save
+                </Button>
+              )}
+
+              <Tooltip title="Copy exact text">
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(draftContent);
+                    setToast("Copied exact text");
+                  }}
+                >
+                  <ContentCopyIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              <Tooltip title="Download file">
+                <IconButton size="small" color="inherit" onClick={() => downloadTextFile(activeFile.name, draftContent)}>
+                  <DownloadIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              <Tooltip title="Version History">
+                <IconButton
+                  size="small"
+                  color="inherit"
+                  onClick={async () => {
+                    if (!activeSpaceId) return;
+                    const list = await chatFetch<CodeVersion[]>(
+                      `/code/spaces/${activeSpaceId}/nodes/${activeFile.id}/versions`,
+                      {},
+                      token
+                    );
+                    setVersions(list);
+                    setPreviewVersion(null);
+                    setHistoryOpen(true);
+                  }}
+                >
+                  <HistoryIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          )}
+        </Box>
+
+        {/* Editor / View Body */}
+        {activeFile ? (
+          viewMode === "edit" && canEdit ? (
+            <Box sx={{ flex: 1, position: "relative", bgcolor: "#0d1117", overflow: "hidden", display: "flex" }}>
+              {/* Line Numbers Gutter */}
+              <Box
+                id="code-gutter"
+                sx={{
+                  width: 52,
+                  py: "16px",
+                  pr: 1.5,
+                  bgcolor: "#0d1117",
+                  borderRight: "1px solid #222e35",
+                  fontFamily: "monospace",
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  color: "#6e7681",
+                  textAlign: "right",
+                  userSelect: "none",
+                  overflow: "hidden",
+                  flexShrink: 0,
+                }}
+              >
+                {draftContent.split(/\r?\n/).map((_, idx) => (
+                  <div key={idx}>{idx + 1}</div>
+                ))}
+              </Box>
+
+              {/* Overlay: Highlighted layer behind + Transparent Textarea on top */}
+              <Box sx={{ flex: 1, position: "relative", overflow: "hidden" }}>
+                <Box
+                  id="code-highlight-layer"
+                  className="hljs"
+                  aria-hidden="true"
+                  sx={{
+                    position: "absolute",
+                    inset: 0,
+                    p: "16px",
+                    m: 0,
+                    fontFamily: "monospace",
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    whiteSpace: wrapLines ? "pre-wrap" : "pre",
+                    overflow: "hidden",
+                    pointerEvents: "none",
+                    tabSize,
+                    bgcolor: "transparent",
+                  }}
+                >
+                  {draftContent.split(/\r?\n/).map((line, idx) => (
+                    <div
+                      key={idx}
+                      dangerouslySetInnerHTML={{ __html: highlightLineHtml(line, effectiveLanguage) || " " }}
+                    />
+                  ))}
+                </Box>
+
+                <textarea
+                  ref={textareaRef}
+                  value={draftContent}
+                  onScroll={(e) => {
+                    const hl = document.getElementById("code-highlight-layer");
+                    const gutter = document.getElementById("code-gutter");
+                    if (hl) {
+                      hl.scrollTop = e.currentTarget.scrollTop;
+                      hl.scrollLeft = e.currentTarget.scrollLeft;
+                    }
+                    if (gutter) {
+                      gutter.scrollTop = e.currentTarget.scrollTop;
+                    }
+                  }}
+                  onChange={(e) => {
+                    setDraftContent(e.target.value);
+                    setDirty(true);
+                    setCursorPos(e.target.selectionStart);
+                  }}
+                  onClick={(e) => setCursorPos(e.currentTarget.selectionStart)}
+                  onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart)}
+                  onKeyDown={handleTextareaKeyDown}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const plain = e.clipboardData.getData("text/plain");
+                    const el = e.currentTarget;
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    const next = draftContent.slice(0, start) + plain + draftContent.slice(end);
+                    setDraftContent(next);
+                    setDirty(true);
+                    requestAnimationFrame(() => {
+                      el.selectionStart = el.selectionEnd = start + plain.length;
+                    });
+                  }}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  style={{
+                    position: "relative",
+                    zIndex: 1,
+                    width: "100%",
+                    height: "100%",
+                    fontFamily: "monospace",
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    whiteSpace: wrapLines ? "pre-wrap" : "pre",
+                    overflow: "auto",
+                    padding: 16,
+                    backgroundColor: "transparent",
+                    color: "transparent",
+                    caretColor: "#e6edf3",
+                    border: "none",
+                    outline: "none",
+                    resize: "none",
+                    tabSize,
+                  }}
+                />
+              </Box>
+            </Box>
+          ) : (
+            <Box className="hljs" sx={{ flex: 1, overflow: "auto", p: 2, bgcolor: "#0d1117", fontFamily: "monospace", fontSize: 14, lineHeight: 1.5 }}>
+              {draftContent.split(/\r?\n/).map((line, idx) => (
+                <Box key={idx} sx={{ display: "flex", whiteSpace: wrapLines ? "pre-wrap" : "pre" }}>
+                  <Box component="span" sx={{ userSelect: "none", color: "#6e7681", minWidth: 40, pr: 2, textAlign: "right", flexShrink: 0 }}>
+                    {idx + 1}
+                  </Box>
+                  <Box component="span" dangerouslySetInnerHTML={{ __html: highlightLineHtml(line, effectiveLanguage) || " " }} />
+                </Box>
+              ))}
+            </Box>
+          )
+        ) : (
+          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, color: "#8696a0" }}>
+            <Typography variant="h6" color="#e9edef">
+              {activeSpace ? activeSpace.name : "Code Space"}
+            </Typography>
+            <Typography variant="body2">
+              Select a file from the explorer or create a new one.
+            </Typography>
+            {!activeSpace ? (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => {
+                  setLinkRoomId(undefined);
+                  setNewSpaceOpen(true);
+                }}
+                sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 600, textTransform: "none", mt: 1, "&:hover": { bgcolor: "#06cf9c" } }}
+              >
+                Create Code Space
+              </Button>
+            ) : (
+              activeSpace &&
+              canEdit && (
+              <Box sx={{ display: "flex", gap: 1.5, mt: 1 }}>
+                <Button
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={() => setNewNodeOpen({ type: "file", parentId: null })}
+                  sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 600, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
+                >
+                  New File
+                </Button>
+                <Button
+                  variant="outlined"
+                  startIcon={<CreateNewFolderIcon />}
+                  onClick={() => setNewNodeOpen({ type: "folder", parentId: null })}
+                  sx={{ borderColor: "#2a3942", color: "#e9edef", textTransform: "none" }}
+                >
+                  New Folder
+                </Button>
+              </Box>
+              )
+            )}
+          </Box>
+        )}
+
+        {/* Status Bar */}
+        {activeFile && (
+          <Box
+            sx={{
+              px: 2,
+              py: 0.5,
+              bgcolor: "#202c33",
+              borderTop: "1px solid #222e35",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 2,
+              fontSize: "0.75rem",
+              color: "#8696a0",
+            }}
+          >
+            <Box sx={{ display: "flex", gap: 2 }}>
+              <span>Ln {stats.line}, Col {stats.col}</span>
+              <span>{stats.indentType}</span>
+              <span>{stats.eol}</span>
+              <span>{stats.chars} chars / {stats.bytes} bytes</span>
+            </Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <Box sx={{ display: "flex", alignItems: "center" }}>
+                <span>Wrap</span>
+                <Switch size="small" checked={wrapLines} onChange={(e) => setWrapLines(e.target.checked)} />
+              </Box>
+              <Button size="small" onClick={() => setUseTabs((p) => !p)} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+                Tab: {useTabs ? "Tab" : `${tabSize} Spaces`}
+              </Button>
+              <Button size="small" onClick={() => setTabSize((p) => (p === 2 ? 4 : 2))} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+                Size: {tabSize}
+              </Button>
+              <Button size="small" onClick={() => setAutoIndent((p) => !p)} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+                AutoIndent: {autoIndent ? "On" : "Off"}
+              </Button>
+            </Box>
+          </Box>
+        )}
+      </Box>
+
+      {/* Conflict Dialog */}
+      <Dialog open={Boolean(conflictNode)} onClose={() => setConflictNode(null)}>
+        <DialogTitle>Someone else changed this file</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            The server has version {conflictNode?.version}, while you loaded version {loadedVersion}. Choose how to proceed:
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={async () => {
+              await navigator.clipboard.writeText(draftContent);
+              setToast("Copied your text to clipboard");
+            }}
+          >
+            Copy my text
+          </Button>
+          <Button
+            onClick={() => {
+              if (conflictNode) {
+                setDraftContent(conflictNode.content ?? "");
+                setLoadedVersion(conflictNode.version);
+                setDirty(false);
+                setConflictNode(null);
+              }
+            }}
+          >
+            Reload
+          </Button>
+          <Button variant="contained" color="warning" onClick={() => handleSave(true)}>
+            Overwrite
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Version History Dialog */}
+      <Dialog open={historyOpen} onClose={() => setHistoryOpen(false)} fullWidth maxWidth="md">
+        <DialogTitle>Version History (Last 30)</DialogTitle>
+        <DialogContent sx={{ display: "flex", gap: 2, minHeight: 300 }}>
+          <List sx={{ width: 240, borderRight: "1px solid #30363d", overflowY: "auto" }}>
+            {versions.length === 0 && <Typography variant="body2">No previous versions yet.</Typography>}
+            {versions.map((v) => (
+              <ListItemButton key={v.id} selected={previewVersion?.id === v.id} onClick={() => setPreviewVersion(v)}>
+                <Box>
+                  <Typography variant="body2">v{v.version} — {v.byName}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {new Date(v.ts).toLocaleString()}
+                  </Typography>
+                </Box>
+              </ListItemButton>
+            ))}
+          </List>
+          <Box sx={{ flex: 1, overflow: "auto" }}>
+            {previewVersion ? (
+              <>
+                <pre style={{ fontFamily: "monospace", fontSize: 12, whiteSpace: "pre", margin: 0 }}>
+                  {previewVersion.content}
+                </pre>
+                {canEdit && (
+                  <Button
+                    sx={{ mt: 2 }}
+                    variant="contained"
+                    onClick={async () => {
+                      if (!activeSpaceId || !activeFile) return;
+                      const updated = await chatFetch<CodeNode>(
+                        `/code/spaces/${activeSpaceId}/nodes/${activeFile.id}/versions/${previewVersion.id}/restore`,
+                        { method: "POST" },
+                        token
+                      );
+                      setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+                      setDraftContent(updated.content ?? "");
+                      setLoadedVersion(updated.version);
+                      setDirty(false);
+                      setHistoryOpen(false);
+                      socketRef.current?.emit("codespace:tree:changed", activeSpaceId);
+                      setToast(`Restored v${previewVersion.version}`);
+                    }}
+                  >
+                    Restore this version
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Select a version on the left to view it.
+              </Typography>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setHistoryOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Create Space Dialog */}
+      <Dialog open={newSpaceOpen} onClose={() => setNewSpaceOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Create Code Space</DialogTitle>
+        <DialogContent sx={{ pt: 1 }}>
+          <TextField label="Space Name" value={newSpaceName} onChange={(e) => setNewSpaceName(e.target.value)} fullWidth />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setNewSpaceOpen(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={async () => {
+              try {
+                const created = await chatFetch<CodeSpace>(
+                  "/code/spaces",
+                  { method: "POST", body: JSON.stringify({ name: newSpaceName, roomId: linkRoomId }) },
+                  token
+                );
+                setSpaces((prev) => [{ ...created, myRole: "owner" }, ...prev]);
+                setActiveSpaceId(created.id);
+                setNewSpaceName("");
+                setNewSpaceOpen(false);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to create space");
+              }
+            }}
+          >
+            Create
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Create File/Folder Dialog */}
+      <Dialog
+        open={Boolean(newNodeOpen)}
+        onClose={() => setNewNodeOpen(null)}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{
+          sx: {
+            bgcolor: "#111b21",
+            color: "#e9edef",
+            border: "1px solid #222e35",
+            borderRadius: 3,
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: "bold", pb: 1 }}>
+          Create {newNodeOpen?.type === "folder" ? "Folder" : "File"}
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <TextField
+            size="small"
+            placeholder={newNodeOpen?.type === "folder" ? "Folder name (e.g. src)" : "File name (e.g. app.ts)"}
+            value={newNodeName}
+            onChange={(e) => setNewNodeName(e.target.value)}
+            fullWidth
+            sx={{
+              bgcolor: "#202c33",
+              borderRadius: 2,
+              "& fieldset": { borderColor: "#2a3942" },
+              input: { color: "#e9edef", fontFamily: "monospace" },
+            }}
+          />
+          {newNodeOpen?.type === "file" && (
+            <Box sx={{ display: "flex", bgcolor: "#202c33", p: 0.5, borderRadius: 2, gap: 0.5 }}>
+              {(["code", "prompt", "note"] as CodeNodeKind[]).map((k) => (
+                <Button
+                  key={k}
+                  fullWidth
+                  size="small"
+                  onClick={() => setNewNodeKind(k)}
+                  sx={{
+                    textTransform: "capitalize",
+                    borderRadius: 1.5,
+                    fontSize: "0.8rem",
+                    bgcolor: newNodeKind === k ? "#00a884" : "transparent",
+                    color: newNodeKind === k ? "#111b21" : "#8696a0",
+                    fontWeight: newNodeKind === k ? 700 : 500,
+                    "&:hover": { bgcolor: newNodeKind === k ? "#00a884" : "#2a3942" },
+                  }}
+                >
+                  {k}
+                </Button>
+              ))}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setNewNodeOpen(null)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            sx={{
+              bgcolor: "#00a884",
+              color: "#111b21",
+              fontWeight: 700,
+              textTransform: "none",
+              borderRadius: 2,
+              "&:hover": { bgcolor: "#06cf9c" },
+            }}
+            onClick={async () => {
+              if (!activeSpaceId || !newNodeOpen) return;
+              try {
+                const created = await chatFetch<CodeNode>(
+                  `/code/spaces/${activeSpaceId}/nodes`,
+                  {
+                    method: "POST",
+                    body: JSON.stringify({
+                      parentId: newNodeOpen.parentId,
+                      type: newNodeOpen.type,
+                      name: newNodeName,
+                      kind: newNodeOpen.type === "file" ? newNodeKind : undefined,
+                    }),
+                  },
+                  token
+                );
+                await loadNodes(activeSpaceId);
+                socketRef.current?.emit("codespace:tree:changed", activeSpaceId);
+                setNewNodeOpen(null);
+                setNewNodeName("");
+                if (created.type === "file") openFile(created);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to create");
+              }
+            }}
+          >
+            Create
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Manage Members Dialog */}
+      <Dialog open={membersOpen} onClose={() => setMembersOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Manage Space Members</DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <TextField label="User ID" value={memberUserId} onChange={(e) => setMemberUserId(e.target.value)} fullWidth />
+          <Select value={memberRole} onChange={(e) => setMemberRole(e.target.value as CodeRole)}>
+            <MenuItem value="editor">Editor</MenuItem>
+            <MenuItem value="viewer">Viewer</MenuItem>
+            <MenuItem value="owner">Owner</MenuItem>
+          </Select>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMembersOpen(false)}>Close</Button>
+          <Button
+            variant="contained"
+            onClick={async () => {
+              if (!activeSpaceId) return;
+              await chatFetch(
+                `/code/spaces/${activeSpaceId}/members`,
+                { method: "POST", body: JSON.stringify({ targetUserId: memberUserId, role: memberRole }) },
+                token
+              );
+              setToast("Member role updated");
+              setMembersOpen(false);
+            }}
+          >
+            Save Role
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Join Space Dialog */}
+      <Dialog
+        open={joinSpaceOpen}
+        onClose={() => setJoinSpaceOpen(false)}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+      >
+        <DialogTitle sx={{ fontWeight: "bold" }}>Join Code Space</DialogTitle>
+        <DialogContent sx={{ pt: 1 }}>
+          <TextField
+            size="small"
+            placeholder="Enter 6-character code (e.g. A1B2C3)"
+            value={joinSpaceCode}
+            onChange={(e) => setJoinSpaceCode(e.target.value)}
+            fullWidth
+            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef", fontFamily: "monospace" } }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setJoinSpaceOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2 }}
+            onClick={async () => {
+              try {
+                const joined = await chatFetch<CodeSpace>(
+                  "/code/spaces/join",
+                  { method: "POST", body: JSON.stringify({ code: joinSpaceCode }) },
+                  token
+                );
+                setSpaces((prev) => (prev.some((s) => s.id === joined.id) ? prev : [joined, ...prev]));
+                setActiveSpaceId(joined.id);
+                setJoinSpaceCode("");
+                setJoinSpaceOpen(false);
+                setToast(`Joined "${joined.name}"`);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to join space");
+              }
+            }}
+          >
+            Join
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {toast && (
+        <Alert severity="info" onClose={() => setToast(null)} sx={{ position: "fixed", bottom: 20, right: 20, zIndex: 9999 }}>
+          {toast}
+        </Alert>
+      )}
+    </Box>
+  );
+}

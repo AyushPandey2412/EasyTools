@@ -19,6 +19,7 @@ import { useState } from "react"
 import DashboardIcon from "@mui/icons-material/Dashboard"
 import PercentIcon from "@mui/icons-material/Percent"
 import CalculateIcon from "@mui/icons-material/Calculate"
+import ChatIcon from "@mui/icons-material/Chat"
 import BarChartIcon from "@mui/icons-material/BarChart"
 import SettingsIcon from "@mui/icons-material/Settings"
 import Link from "next/link"
@@ -43,6 +44,11 @@ const NAV_ITEMS = [
     icon: CalculateIcon,
   },
   {
+    label: "EasyTools Chat",
+    href: "/chat",
+    icon: ChatIcon,
+  },
+  {
     label: "EMI Calculator",
     href: "/calculators/emi",
     icon: BarChartIcon,
@@ -53,7 +59,7 @@ const NAV_ITEMS = [
     icon: SettingsIcon,
   },
 ];
-export default function Layout() {
+export default function Layout({ children }: { children?: React.ReactNode }) {
   const theme = useTheme();
   const pathname=usePathname();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"))
@@ -130,7 +136,7 @@ px:2,
       {/* Main content */}
       <Box component="main" sx={{ flexGrow: 1, p: 3, minHeight: "100vh", bgcolor: "grey.50" }}>
         <Toolbar />
-        <Typography>Main content</Typography>
+        {children || <Typography>Main content</Typography>}
       </Box>
     </Box>
   )

@@ -2,10 +2,13 @@ import Fastify, { type FastifyInstance, type FastifyError } from "fastify";
 import fastifyCookie from "@fastify/cookie";
 import fastifyCors from "@fastify/cors";
 import fastifyHelmet from "@fastify/helmet";
+import fastifyMultipart from "@fastify/multipart";
 import fastifyRateLimit from "@fastify/rate-limit";
 import { env } from "./config/env.js";
 import { healthRoutes } from "./routes/health.js";
 import { testRoutes } from "./routes/api/v1/test/index.js";
+import { chatRoutes } from "./routes/api/v1/chat/index.js";
+import { codeSpaceRoutes } from "./routes/api/v1/chat/code.js";
 import { TestController } from "./features/test/test.controller.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -26,18 +29,26 @@ export async function buildApp(): Promise<FastifyInstance> {
       : true,
   });
 
-  // Security headers
-  await app.register(fastifyHelmet);
+  // Security headers (allow cross-origin media loading from frontend)
+  await app.register(fastifyHelmet, {
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  });
 
-  // CORS configuration
+  // CORS configuration (supports comma-separated origins)
+  const allowedOrigins = env.CORS_ORIGIN.split(",").map((o) => o.trim());
   await app.register(fastifyCors, {
-    origin: env.CORS_ORIGIN,
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   });
 
   // Cookie plugin
   await app.register(fastifyCookie, {
     secret: env.COOKIE_SECRET,
+  });
+
+  // Multipart file upload (25 MB limit)
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: 25 * 1024 * 1024 },
   });
 
   // Generous global rate limiting (e.g. 100 requests per minute)
@@ -70,6 +81,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Register routes
   await app.register(healthRoutes);
   await app.register(testRoutes, { prefix: "/api/v1/test" });
+  await app.register(chatRoutes, { prefix: "/api/v1/chat" });
+  await app.register(codeSpaceRoutes, { prefix: "/api/v1/chat/code" });
 
   // Backward compatibility route for /test
   app.get("/test", TestController.getTest);
