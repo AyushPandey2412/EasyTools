@@ -1392,7 +1392,7 @@ export default function WhatsAppChatPage() {
                                 <img
                                   src={getMediaFullUrl(msg.media.url)}
                                   alt={msg.media.originalName}
-                                  style={{ maxWidth: 340, maxHeight: 280, width: "100%", height: "auto", display: "block", objectFit: "contain", cursor: "pointer" }}
+                                  style={{ maxWidth: 340, maxHeight: 280, minWidth: 96, minHeight: 96, width: "100%", height: "auto", display: "block", objectFit: "contain", cursor: "pointer" }}
                                   onClick={() => setViewerMedia(msg.media!)}
                                 />
                               </Box>
