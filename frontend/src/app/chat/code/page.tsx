@@ -46,6 +46,7 @@ import GroupAddIcon from "@mui/icons-material/GroupAdd";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { chatFetch } from "@/features/chat/api";
+import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
 import {
   detectLanguage,
   downloadTextFile,
@@ -63,7 +64,7 @@ interface CodeSpace {
   ownerId: string;
   roomId?: string;
   shareCode?: string;
-  members: { userId: string; role: CodeRole }[];
+  members: { userId: string; role: CodeRole; name?: string; guestCode?: string }[];
   myRole: CodeRole;
   createdAt: string;
 }
@@ -119,6 +120,7 @@ const LANG_TO_EXT: Record<string, string> = {
 
 export default function CodeSpacePage() {
   const [token, setToken] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [spaces, setSpaces] = useState<CodeSpace[]>([]);
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [nodes, setNodes] = useState<CodeNode[]>([]);
@@ -180,6 +182,7 @@ export default function CodeSpacePage() {
 
   useEffect(() => {
     const savedToken = localStorage.getItem("easytools_chat_token");
+    setAuthChecking(false);
     if (!savedToken) return;
     setToken(savedToken);
 
@@ -215,6 +218,10 @@ export default function CodeSpacePage() {
     if (!authToken) return;
     const list = await chatFetch<CodeNode[]>(`/code/spaces/${spaceId}/nodes`, {}, authToken);
     setNodes(list);
+    const targetFileId = new URLSearchParams(window.location.search).get("fileId");
+    if (targetFileId && list.some((n) => n.id === targetFileId && n.type === "file")) {
+      setActiveFileId(targetFileId);
+    }
   };
 
   useEffect(() => {
@@ -445,14 +452,19 @@ export default function CodeSpacePage() {
     ));
   };
 
+  if (authChecking) {
+    return <PagerLoadingScreen label="Loading Code Space..." />;
+  }
+
   if (!token) {
     return (
-      <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", bgcolor: "#111b21", color: "#e9edef", gap: 2 }}>
-        <Typography variant="h6">Please sign in to EasyTools Chat first</Typography>
-        <Button component={Link} href="/chat" variant="contained">
-          Go to Chat Login
-        </Button>
-      </Box>
+      <PagerLoginScreen
+        subtitle="Sign in to open Code Space"
+        onAuthenticated={(newToken) => {
+          setToken(newToken);
+          window.location.reload();
+        }}
+      />
     );
   }
 
@@ -547,7 +559,18 @@ export default function CodeSpacePage() {
                     onClick={async () => {
                       const url = `${window.location.origin}/chat/code?spaceCode=${activeSpace.shareCode}`;
                       try {
-                        await navigator.clipboard.writeText(url);
+                        if (navigator.clipboard?.writeText) {
+                          await navigator.clipboard.writeText(url);
+                        } else {
+                          const ta = document.createElement("textarea");
+                          ta.value = url;
+                          ta.style.position = "fixed";
+                          ta.style.opacity = "0";
+                          document.body.appendChild(ta);
+                          ta.select();
+                          document.execCommand("copy");
+                          document.body.removeChild(ta);
+                        }
                       } catch {
                         // ignore
                       }
@@ -800,25 +823,36 @@ export default function CodeSpacePage() {
                 </IconButton>
               </Tooltip>
 
-              <Tooltip title="Send to Chat">
-                <IconButton
-                  size="small"
-                  color="inherit"
-                  onClick={() => {
-                    sessionStorage.setItem(
-                      "easytools_pending_code_share",
-                      JSON.stringify({
-                        filename: activeFile.name,
-                        language: activeFile.language || "plaintext",
-                        content: draftContent,
-                      })
-                    );
-                    window.location.href = activeSpace?.roomId ? `/chat?roomId=${activeSpace.roomId}` : "/chat";
-                  }}
-                >
-                  <SendIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
+              {activeSpace?.shareCode && (
+                <Tooltip title="Share file link">
+                  <IconButton
+                    size="small"
+                    color="inherit"
+                    onClick={async () => {
+                      const url = `${window.location.origin}/chat/code?spaceCode=${activeSpace.shareCode}&fileId=${activeFile.id}`;
+                      try {
+                        if (navigator.clipboard?.writeText) {
+                          await navigator.clipboard.writeText(url);
+                        } else {
+                          const ta = document.createElement("textarea");
+                          ta.value = url;
+                          ta.style.position = "fixed";
+                          ta.style.opacity = "0";
+                          document.body.appendChild(ta);
+                          ta.select();
+                          document.execCommand("copy");
+                          document.body.removeChild(ta);
+                        }
+                        setToast("File share link copied!");
+                      } catch {
+                        setToast("Copy failed");
+                      }
+                    }}
+                  >
+                    <ShareIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
 
               {canEdit && (
                 <Tooltip title="Delete file">
@@ -1310,29 +1344,108 @@ export default function CodeSpacePage() {
       </Dialog>
 
       {/* Manage Members Dialog */}
-      <Dialog open={membersOpen} onClose={() => setMembersOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Manage Space Members</DialogTitle>
-        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          <TextField label="User ID" value={memberUserId} onChange={(e) => setMemberUserId(e.target.value)} fullWidth />
-          <Select value={memberRole} onChange={(e) => setMemberRole(e.target.value as CodeRole)}>
+      <Dialog
+        open={membersOpen}
+        onClose={() => setMembersOpen(false)}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+          Manage Space Members
+        </DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
+          <TextField
+            label="4-Digit Guest Code, Phone, or User ID"
+            size="small"
+            value={memberUserId}
+            onChange={(e) => setMemberUserId(e.target.value)}
+            placeholder="e.g. 3323"
+            fullWidth
+            sx={{
+              "& .MuiOutlinedInput-root": { bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" } },
+              "& .MuiInputLabel-root": { color: "#8696a0" },
+            }}
+          />
+          <Select
+            size="small"
+            value={memberRole}
+            onChange={(e) => setMemberRole(e.target.value as CodeRole)}
+            MenuProps={{ PaperProps: { sx: { bgcolor: "#233138", color: "#e9edef", border: "1px solid #2a3942" } } }}
+            sx={{
+              bgcolor: "#202c33",
+              color: "#e9edef",
+              "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
+              "& .MuiSvgIcon-root": { color: "#8696a0" },
+            }}
+          >
             <MenuItem value="editor">Editor</MenuItem>
             <MenuItem value="viewer">Viewer</MenuItem>
             <MenuItem value="owner">Owner</MenuItem>
           </Select>
+
+          {activeSpace?.members && activeSpace.members.length > 0 && (
+            <Box sx={{ borderTop: "1px solid #222e35", pt: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
+              <Typography variant="caption" fontWeight={700} color="#8696a0">
+                Current Members ({activeSpace.members.length})
+              </Typography>
+              {activeSpace.members.map((m) => (
+                <Box key={m.userId} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", bgcolor: "#202c33", px: 1.5, py: 0.75, borderRadius: 1.5 }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" noWrap sx={{ color: "#e9edef", fontWeight: 500 }}>
+                      {m.name || m.userId}{m.guestCode ? ` (${m.guestCode})` : ""}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "#00a884", textTransform: "capitalize" }}>
+                      {m.role}
+                    </Typography>
+                  </Box>
+                  {m.userId !== activeSpace.ownerId && (
+                    <Button
+                      size="small"
+                      sx={{ color: "#f15c6d", textTransform: "none", minWidth: 0 }}
+                      onClick={async () => {
+                        if (!activeSpaceId) return;
+                        await chatFetch(
+                          `/code/spaces/${activeSpaceId}/members`,
+                          { method: "POST", body: JSON.stringify({ targetUserId: m.userId, role: "remove" }) },
+                          token
+                        );
+                        const updated = await chatFetch<CodeSpace[]>("/code/spaces", {}, token);
+                        setSpaces(updated);
+                        setToast("Member removed");
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </Box>
+              ))}
+            </Box>
+          )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setMembersOpen(false)}>Close</Button>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
+          <Button onClick={() => setMembersOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Close
+          </Button>
           <Button
             variant="contained"
+            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
             onClick={async () => {
-              if (!activeSpaceId) return;
-              await chatFetch(
-                `/code/spaces/${activeSpaceId}/members`,
-                { method: "POST", body: JSON.stringify({ targetUserId: memberUserId, role: memberRole }) },
-                token
-              );
-              setToast("Member role updated");
-              setMembersOpen(false);
+              if (!activeSpaceId || !memberUserId.trim()) return;
+              try {
+                await chatFetch(
+                  `/code/spaces/${activeSpaceId}/members`,
+                  { method: "POST", body: JSON.stringify({ targetUserId: memberUserId.trim(), role: memberRole }) },
+                  token
+                );
+                const updated = await chatFetch<CodeSpace[]>("/code/spaces", {}, token);
+                setSpaces(updated);
+                setMemberUserId("");
+                setToast("Member role updated");
+                setMembersOpen(false);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to update member");
+              }
             }}
           >
             Save Role

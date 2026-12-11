@@ -36,7 +36,16 @@ export const codeSpaceRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/spaces", async (request, reply) => {
     const userId = requireAuth(request, reply);
     if (!userId) return;
-    return { success: true, data: CodeSpaceService.listSpaces(userId) };
+    const { chatStore } = await import("../../../../features/chat/chat.store");
+    const spaces = CodeSpaceService.listSpaces(userId).map((s) => ({
+      ...s,
+      members: s.members.map((m) => ({
+        ...m,
+        name: chatStore.users[m.userId]?.name || m.userId,
+        guestCode: chatStore.users[m.userId]?.guestCode,
+      })),
+    }));
+    return { success: true, data: spaces };
   });
 
   fastify.post("/spaces", async (request, reply) => {
@@ -99,9 +108,17 @@ export const codeSpaceRoutes: FastifyPluginAsync = async (fastify) => {
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid member payload" });
     try {
+      const q = parsed.data.targetUserId.trim();
+      const { chatStore } = await import("../../../../features/chat/chat.store");
+      const matchedUser =
+        chatStore.users[q] ||
+        Object.values(chatStore.users).find((u) => u.guestCode === q || u.phone === q);
+      if (!matchedUser) {
+        return reply.status(404).send({ success: false, message: "No user found with that Guest Code, Phone, or User ID" });
+      }
       return {
         success: true,
-        data: CodeSpaceService.setMemberRole(userId, spaceId, parsed.data.targetUserId, parsed.data.role),
+        data: CodeSpaceService.setMemberRole(userId, spaceId, matchedUser.id, parsed.data.role),
       };
     } catch (err) {
       return handleErr(reply, err);

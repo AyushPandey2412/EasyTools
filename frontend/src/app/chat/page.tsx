@@ -56,6 +56,7 @@ import Link from "next/link";
 import { chatFetch, getMediaFullUrl } from "@/features/chat/api";
 import { decryptText, deriveKeyFromCode, encryptText, generateRoomKeyString } from "@/features/chat/crypto";
 import { CodeMessageCard } from "@/components/chat/CodeMessageCard";
+import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
 import { detectLanguage, SUPPORTED_LANGUAGES } from "@/features/chat/codeUtils";
 
 interface ChatUser {
@@ -146,6 +147,7 @@ function playNotificationSound() {
 export default function WhatsAppChatPage() {
   // Auth & Session
   const [token, setToken] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [me, setMe] = useState<ChatUser | null>(null);
   const [authTab, setAuthTab] = useState<"phone" | "guest">("phone");
   const [phoneInput, setPhoneInput] = useState("");
@@ -179,6 +181,7 @@ export default function WhatsAppChatPage() {
   // Search & Dialogs
   const [chatSearch, setChatSearch] = useState("");
   const [msgSearchOpen, setMsgSearchOpen] = useState(false);
+  const [msgSearchTab, setMsgSearchTab] = useState<"all" | "messages" | "files" | "code">("all");
   const [msgSearch, setMsgSearch] = useState("");
   const [phoneSearchResults, setPhoneSearchResults] = useState<ChatUser[]>([]);
   const [createRoomOpen, setCreateRoomOpen] = useState(false);
@@ -197,6 +200,7 @@ export default function WhatsAppChatPage() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [viewerMedia, setViewerMedia] = useState<MediaAttachment | null>(null);
   const [roomInfoOpen, setRoomInfoOpen] = useState(false);
+  const [chatHeaderMenuAnchor, setChatHeaderMenuAnchor] = useState<HTMLElement | null>(null);
   const [renameRoomName, setRenameRoomName] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>("granted");
@@ -229,8 +233,16 @@ export default function WhatsAppChatPage() {
 
   useEffect(() => {
     const totalUnread = rooms.reduce((sum, r) => sum + (r.id === activeRoomId ? 0 : r.unreadCount || 0), 0);
-    document.title = totalUnread > 0 ? `(${totalUnread}) EasyChat` : "EasyChat";
+    document.title = totalUnread > 0 ? `(${totalUnread}) Pager` : "Pager";
   }, [rooms, activeRoomId]);
+
+  useEffect(() => {
+    if (!token || !me) return;
+    const redirect = new URLSearchParams(window.location.search).get("redirect");
+    if (redirect && redirect.startsWith("/")) {
+      window.location.href = redirect;
+    }
+  }, [token, me]);
 
   useEffect(() => {
     if (!token) return;
@@ -266,10 +278,18 @@ export default function WhatsAppChatPage() {
       setToken(savedToken);
       chatFetch<ChatUser>("/me", {}, savedToken)
         .then((u) => setMe(u))
-        .catch(() => {
-          localStorage.removeItem("easytools_chat_token");
-          setToken(null);
-        });
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : "";
+          if (msg.includes("401") || msg.toLowerCase().includes("unauthorized")) {
+            localStorage.removeItem("easytools_chat_token");
+            setToken(null);
+          } else {
+            setToast("Cannot reach chat server — retrying...");
+          }
+        })
+        .finally(() => setAuthChecking(false));
+    } else {
+      setAuthChecking(false);
     }
 
     // Check URL for ?code=...#key=...
@@ -285,6 +305,23 @@ export default function WhatsAppChatPage() {
     }
   }, []);
 
+  const downloadMediaFile = async (url: string, filename: string) => {
+    try {
+      const res = await fetch(getMediaFullUrl(url));
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename || "download";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      setToast("Download failed");
+    }
+  };
+
   const saveRoomKey = (roomId: string, key: string) => {
     setRoomKeys((prev) => {
       const next = { ...prev, [roomId]: key };
@@ -295,18 +332,30 @@ export default function WhatsAppChatPage() {
 
   const refreshRooms = async (authToken = token) => {
     if (!authToken) return;
-    const data = await chatFetch<ChatRoom[]>("/rooms", {}, authToken);
-    const keys = JSON.parse(localStorage.getItem("easytools_chat_keys") || "{}");
-    const enriched = await Promise.all(
-      data.map(async (r) => {
-        if (r.lastMessage?.ciphertext && r.lastMessage.iv && keys[r.id]) {
-          const decryptedText = await decryptText(r.lastMessage.ciphertext, r.lastMessage.iv, keys[r.id]);
-          return { ...r, lastMessage: { ...r.lastMessage, decryptedText } };
-        }
-        return r;
-      })
-    );
-    setRooms(enriched);
+    try {
+      const data = await chatFetch<ChatRoom[]>("/rooms", {}, authToken);
+      const keys = JSON.parse(localStorage.getItem("easytools_chat_keys") || "{}");
+      const enriched = await Promise.all(
+        data.map(async (r) => {
+          let roomKey = keys[r.id];
+          if (!roomKey && r.type === "direct") {
+            roomKey = await deriveKeyFromCode(r.id);
+            saveRoomKey(r.id, roomKey);
+          } else if (!roomKey && r.code) {
+            roomKey = await deriveKeyFromCode(r.code);
+            saveRoomKey(r.id, roomKey);
+          }
+          if (r.lastMessage?.ciphertext && r.lastMessage.iv && roomKey) {
+            const decryptedText = await decryptText(r.lastMessage.ciphertext, r.lastMessage.iv, roomKey);
+            return { ...r, lastMessage: { ...r.lastMessage, decryptedText } };
+          }
+          return r;
+        })
+      );
+      setRooms(enriched);
+    } catch {
+      setToast("Cannot reach chat server — check if backend is running");
+    }
   };
 
   // Connect Socket.IO when authenticated
@@ -663,198 +712,18 @@ export default function WhatsAppChatPage() {
   // ==========================================================================
   // Render Auth Screen
   // ==========================================================================
+  if (authChecking) {
+    return <PagerLoadingScreen label="Loading Pager..." />;
+  }
+
   if (!token || !me) {
     return (
-      <Box
-        sx={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          bgcolor: "#0b141a",
-          p: 2,
+      <PagerLoginScreen
+        onAuthenticated={(newToken, user) => {
+          setToken(newToken);
+          setMe({ ...user, online: true, lastSeen: new Date().toISOString(), blockedUserIds: [] });
         }}
-      >
-        <Paper
-          sx={{
-            maxWidth: 420,
-            width: "100%",
-            p: 4,
-            borderRadius: 4,
-            bgcolor: "rgba(17, 27, 33, 0.92)",
-            backdropFilter: "blur(12px)",
-            color: "#e9edef",
-            border: "1px solid rgba(255,255,255,0.08)",
-            boxShadow: "0 20px 50px rgba(0,0,0,0.6)",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2.5,
-                bgcolor: "rgba(0, 168, 132, 0.15)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#00a884",
-              }}
-            >
-              <LockIcon />
-            </Box>
-            <Box>
-              <Typography variant="h5" fontWeight="bold" sx={{ lineHeight: 1.2 }}>
-                EasyChat
-              </Typography>
-              <Typography variant="caption" color="#8696a0">
-                End-to-end encrypted messaging
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ mb: 3 }} />
-
-          <Box sx={{ display: "flex", bgcolor: "#202c33", p: 0.5, borderRadius: 2, gap: 0.5, mb: 3 }}>
-            <Button
-              fullWidth
-              onClick={() => setAuthTab("phone")}
-              sx={{
-                borderRadius: 1.5,
-                textTransform: "none",
-                bgcolor: authTab === "phone" ? "#00a884" : "transparent",
-                color: authTab === "phone" ? "#111b21" : "#8696a0",
-                fontWeight: authTab === "phone" ? 700 : 500,
-                "&:hover": { bgcolor: authTab === "phone" ? "#00a884" : "#2a3942" },
-              }}
-            >
-              Phone + OTP
-            </Button>
-            <Button
-              fullWidth
-              onClick={() => setAuthTab("guest")}
-              sx={{
-                borderRadius: 1.5,
-                textTransform: "none",
-                bgcolor: authTab === "guest" ? "#00a884" : "transparent",
-                color: authTab === "guest" ? "#111b21" : "#8696a0",
-                fontWeight: authTab === "guest" ? 700 : 500,
-                "&:hover": { bgcolor: authTab === "guest" ? "#00a884" : "#2a3942" },
-              }}
-            >
-              Guest Mode
-            </Button>
-          </Box>
-
-          {devOtpBanner && (
-            <Alert severity="info" sx={{ mb: 2 }}>
-              {devOtpBanner}
-            </Alert>
-          )}
-          {authError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {authError}
-            </Alert>
-          )}
-
-          {authTab === "phone" ? (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <TextField
-                label="Phone Number"
-                placeholder="+15551234567"
-                value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
-                disabled={otpSent}
-                fullWidth
-                sx={{
-                  bgcolor: "#202c33",
-                  borderRadius: 2,
-                  "& fieldset": { borderColor: "#2a3942" },
-                  input: { color: "#e9edef" },
-                  label: { color: "#8696a0" },
-                }}
-              />
-              {otpSent && (
-                <>
-                  <TextField
-                    label="Display Name (for new accounts)"
-                    placeholder="Your name"
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    fullWidth
-                    sx={{
-                      bgcolor: "#202c33",
-                      borderRadius: 2,
-                      "& fieldset": { borderColor: "#2a3942" },
-                      input: { color: "#e9edef" },
-                      label: { color: "#8696a0" },
-                    }}
-                  />
-                  <TextField
-                    label="6-Digit OTP"
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value)}
-                    fullWidth
-                    sx={{
-                      bgcolor: "#202c33",
-                      borderRadius: 2,
-                      "& fieldset": { borderColor: "#2a3942" },
-                      input: { color: "#e9edef" },
-                      label: { color: "#8696a0" },
-                    }}
-                  />
-                </>
-              )}
-              <Button
-                variant="contained"
-                onClick={otpSent ? handleVerifyOtp : handleRequestOtp}
-                fullWidth
-                sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, borderRadius: 2, py: 1.2, "&:hover": { bgcolor: "#06cf9c" } }}
-              >
-                {otpSent ? "Verify & Sign In" : "Send OTP"}
-              </Button>
-            </Box>
-          ) : (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <TextField
-                label="Display Name (for new guest)"
-                placeholder="Enter your name"
-                value={guestNameInput}
-                onChange={(e) => setGuestNameInput(e.target.value)}
-                fullWidth
-                sx={{
-                  bgcolor: "#202c33",
-                  borderRadius: 2,
-                  "& fieldset": { borderColor: "#2a3942" },
-                  input: { color: "#e9edef" },
-                  label: { color: "#8696a0" },
-                }}
-              />
-              <TextField
-                label="4-Digit Recovery Code (optional, to restore)"
-                placeholder="e.g. 4829"
-                value={guestRecoveryInput}
-                onChange={(e) => setGuestRecoveryInput(e.target.value)}
-                fullWidth
-                sx={{
-                  bgcolor: "#202c33",
-                  borderRadius: 2,
-                  "& fieldset": { borderColor: "#2a3942" },
-                  input: { color: "#e9edef" },
-                  label: { color: "#8696a0" },
-                }}
-              />
-              <Button
-                variant="contained"
-                onClick={handleGuestStart}
-                fullWidth
-                sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, borderRadius: 2, py: 1.2, "&:hover": { bgcolor: "#06cf9c" } }}
-              >
-                {guestRecoveryInput.trim() ? "Restore Guest Session" : "Continue as Guest"}
-              </Button>
-            </Box>
-          )}
-        </Paper>
-      </Box>
+      />
     );
   }
 
@@ -891,10 +760,14 @@ export default function WhatsAppChatPage() {
                 justifyContent: "center",
               }}
             >
-              <ChatIcon sx={{ fontSize: 20 }} />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="4" stroke="#0b141a" strokeWidth="2.3" />
+                <path d="M7 10h6M7 14h4" stroke="#0b141a" strokeWidth="2.3" strokeLinecap="round" />
+                <circle cx="17" cy="12" r="2" fill="#0b141a" />
+              </svg>
             </Box>
             <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: -0.5, color: "#e9edef" }}>
-              Easy<span style={{ color: "#00a884" }}>Chat</span>
+              Pager<span style={{ color: "#00a884" }}>.</span>
             </Typography>
           </Box>
 
@@ -1059,9 +932,27 @@ export default function WhatsAppChatPage() {
       >
         {!activeRoom ? (
           <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 4 }}>
-            <LockIcon sx={{ fontSize: 48, color: "#00a884", mb: 2 }} />
+            <Box
+              sx={{
+                width: 64,
+                height: 64,
+                borderRadius: 3,
+                bgcolor: "#00a884",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                mb: 2,
+                boxShadow: "0 8px 24px rgba(0, 168, 132, 0.25)",
+              }}
+            >
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="4" stroke="#111b21" strokeWidth="2.2" />
+                <path d="M7 10h6M7 14h4" stroke="#111b21" strokeWidth="2.2" strokeLinecap="round" />
+                <circle cx="17" cy="12" r="2" fill="#111b21" />
+              </svg>
+            </Box>
             <Typography variant="h5" fontWeight="bold" gutterBottom>
-              EasyChat
+              Pager
             </Typography>
             <Typography variant="body2" color="#8696a0" textAlign="center" maxWidth={420}>
               Select a chat, search a registered phone number, or create/join an E2E encrypted room.
@@ -1112,19 +1003,281 @@ export default function WhatsAppChatPage() {
                 >
                   <PushPinIcon color={activeRoom.pinnedBy.includes(me.id) ? "success" : "inherit"} />
                 </IconButton>
+                <IconButton color="inherit" onClick={(e) => setChatHeaderMenuAnchor(e.currentTarget)}>
+                  <MoreVertIcon />
+                </IconButton>
+                <Menu
+                  open={Boolean(chatHeaderMenuAnchor)}
+                  anchorEl={chatHeaderMenuAnchor}
+                  onClose={() => setChatHeaderMenuAnchor(null)}
+                  PaperProps={{
+                    sx: {
+                      bgcolor: "#233138",
+                      color: "#e9edef",
+                      border: "1px solid #2a3942",
+                      borderRadius: 2,
+                      minWidth: 180,
+                      "& .MuiMenuItem-root:hover": { bgcolor: "#182229" },
+                    },
+                  }}
+                >
+                  <MenuItem
+                    onClick={() => {
+                      setChatHeaderMenuAnchor(null);
+                      setRenameRoomName(activeRoom?.name || "");
+                      setRoomInfoOpen(true);
+                    }}
+                  >
+                    {activeRoom.type === "direct" ? "Contact Info" : "Group Info"}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={async () => {
+                      setChatHeaderMenuAnchor(null);
+                      try {
+                        await chatFetch(`/rooms/${activeRoom.id}/clear`, { method: "POST", body: "{}" }, token);
+                        setMessages([]);
+                        await refreshRooms();
+                        setToast("Chat cleared");
+                      } catch (err) {
+                        setToast(err instanceof Error ? err.message : "Failed to clear chat");
+                      }
+                    }}
+                  >
+                    Clear Chat
+                  </MenuItem>
+                  {!(activeRoom.type === "direct" && activeRoom.memberIds.length === 1) && (
+                    <MenuItem
+                      sx={{ color: "#f15c6d" }}
+                      onClick={async () => {
+                        setChatHeaderMenuAnchor(null);
+                        try {
+                          await chatFetch(`/rooms/${activeRoom.id}/leave`, { method: "POST", body: "{}" }, token);
+                          setActiveRoomId(null);
+                          await refreshRooms();
+                          setToast(`Left ${activeRoom.name}`);
+                        } catch (err) {
+                          setToast(err instanceof Error ? err.message : "Failed to leave group");
+                        }
+                      }}
+                    >
+                      Leave {activeRoom.type === "direct" ? "Chat" : "Group"}
+                    </MenuItem>
+                  )}
+                </Menu>
               </Box>
             </Box>
 
             {msgSearchOpen && (
-              <Box sx={{ p: 1, bgcolor: "#182229" }}>
-                <TextField
-                  size="small"
-                  fullWidth
-                  placeholder="Search messages in this chat..."
-                  value={msgSearch}
-                  onChange={(e) => setMsgSearch(e.target.value)}
-                  sx={{ bgcolor: "#202c33", input: { color: "#e9edef" } }}
-                />
+              <Box sx={{ bgcolor: "#111b21", borderBottom: "1px solid #222e35", p: 1.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
+                <Box sx={{ maxWidth: 560, width: "100%", display: "flex", flexDirection: "column", gap: 1.25 }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, bgcolor: "#202c33", px: 1.5, py: 0.5, borderRadius: 2, border: "1px solid #2a3942" }}>
+                  <SearchIcon sx={{ color: "#8696a0", fontSize: 20 }} />
+                  <input
+                    autoFocus
+                    value={msgSearch}
+                    onChange={(e) => setMsgSearch(e.target.value)}
+                    placeholder="Search messages, files, or code..."
+                    style={{
+                      flex: 1,
+                      background: "transparent",
+                      border: "none",
+                      outline: "none",
+                      color: "#e9edef",
+                      fontSize: "0.9rem",
+                      padding: "6px 0",
+                    }}
+                  />
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      setMsgSearch("");
+                      setMsgSearchOpen(false);
+                    }}
+                    sx={{ color: "#8696a0" }}
+                  >
+                    <CloseIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+
+                <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+                  {(["all", "messages", "files", "code"] as const).map((tab) => (
+                    <Button
+                      key={tab}
+                      size="small"
+                      onClick={() => setMsgSearchTab(tab)}
+                      sx={{
+                        borderRadius: 5,
+                        px: 1.75,
+                        py: 0.35,
+                        minWidth: 0,
+                        textTransform: "capitalize",
+                        fontSize: "0.78rem",
+                        fontWeight: msgSearchTab === tab ? 700 : 500,
+                        bgcolor: msgSearchTab === tab ? "#00a884" : "#202c33",
+                        color: msgSearchTab === tab ? "#111b21" : "#e9edef",
+                        border: "1px solid",
+                        borderColor: msgSearchTab === tab ? "#00a884" : "#2a3942",
+                        "&:hover": { bgcolor: msgSearchTab === tab ? "#06cf9c" : "#2a3942" },
+                      }}
+                    >
+                      {tab}
+                    </Button>
+                  ))}
+                </Box>
+
+                {msgSearch.trim() && (() => {
+                  const q = msgSearch.trim().toLowerCase();
+                  const renderHighlight = (text: string) => {
+                    const idx = text.toLowerCase().indexOf(q);
+                    if (idx === -1) return text;
+                    return (
+                      <>
+                        {text.slice(0, idx)}
+                        <Box component="span" sx={{ bgcolor: "#d99b26", color: "#111b21", px: 0.4, borderRadius: 0.5, fontWeight: 700 }}>
+                          {text.slice(idx, idx + q.length)}
+                        </Box>
+                        {text.slice(idx + q.length)}
+                      </>
+                    );
+                  };
+
+                  const matchedMsgs = messages.filter((m) => !m.deletedForEveryone && m.decryptedText?.toLowerCase().includes(q));
+                  const matchedFiles = messages.filter((m) => !m.deletedForEveryone && m.media?.originalName?.toLowerCase().includes(q));
+                  const matchedCode = messages.filter(
+                    (m) =>
+                      !m.deletedForEveryone &&
+                      m.code &&
+                      (m.code.filename.toLowerCase().includes(q) || m.code.content.toLowerCase().includes(q))
+                  );
+
+                  const showMsgs = msgSearchTab === "all" || msgSearchTab === "messages";
+                  const showFiles = msgSearchTab === "all" || msgSearchTab === "files";
+                  const showCode = msgSearchTab === "all" || msgSearchTab === "code";
+
+                  const jumpTo = (id: string) => {
+                    setMsgSearchOpen(false);
+                    setTimeout(() => {
+                      document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, 50);
+                  };
+
+                  return (
+                    <Box sx={{ maxHeight: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, pr: 0.5 }}>
+                      {showMsgs && matchedMsgs.length > 0 && (
+                        <>
+                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5 }}>
+                            Messages ({matchedMsgs.length})
+                          </Typography>
+                          {matchedMsgs.slice(0, 8).map((m) => (
+                            <Box
+                              key={`sr-m-${m.id}`}
+                              onClick={() => jumpTo(m.id)}
+                              sx={{
+                                p: 1.25,
+                                borderRadius: 2,
+                                bgcolor: "#202c33",
+                                border: "1px solid #2a3942",
+                                cursor: "pointer",
+                                "&:hover": { bgcolor: "#2a3942" },
+                              }}
+                            >
+                              <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.25 }}>
+                                <Typography variant="caption" fontWeight={700} color="#00a884">
+                                  {m.senderName}
+                                </Typography>
+                                <Typography variant="caption" color="#8696a0">
+                                  {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                </Typography>
+                              </Box>
+                              <Typography variant="body2" color="#e9edef" noWrap>
+                                {renderHighlight(m.decryptedText || "")}
+                              </Typography>
+                            </Box>
+                          ))}
+                        </>
+                      )}
+
+                      {showFiles && matchedFiles.length > 0 && (
+                        <>
+                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5, mt: 0.5 }}>
+                            Files ({matchedFiles.length})
+                          </Typography>
+                          {matchedFiles.slice(0, 6).map((m) => (
+                            <Box
+                              key={`sr-f-${m.id}`}
+                              onClick={() => jumpTo(m.id)}
+                              sx={{
+                                p: 1.25,
+                                borderRadius: 2,
+                                bgcolor: "#202c33",
+                                border: "1px solid #2a3942",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 1.25,
+                                "&:hover": { bgcolor: "#2a3942" },
+                              }}
+                            >
+                              <AttachFileIcon sx={{ color: "#00a884", fontSize: 18 }} />
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Typography variant="body2" fontWeight={600} color="#e9edef" noWrap>
+                                  {renderHighlight(m.media?.originalName || "")}
+                                </Typography>
+                                <Typography variant="caption" color="#8696a0">
+                                  Shared by {m.senderName}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          ))}
+                        </>
+                      )}
+
+                      {showCode && matchedCode.length > 0 && (
+                        <>
+                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5, mt: 0.5 }}>
+                            Code ({matchedCode.length})
+                          </Typography>
+                          {matchedCode.slice(0, 6).map((m) => (
+                            <Box
+                              key={`sr-c-${m.id}`}
+                              onClick={() => jumpTo(m.id)}
+                              sx={{
+                                p: 1.25,
+                                borderRadius: 2,
+                                bgcolor: "#202c33",
+                                border: "1px solid #2a3942",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 1.25,
+                                "&:hover": { bgcolor: "#2a3942" },
+                              }}
+                            >
+                              <CodeIcon sx={{ color: "#00a884", fontSize: 18 }} />
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Typography variant="body2" fontWeight={600} color="#e9edef" noWrap>
+                                  {renderHighlight(m.code?.filename || "")}
+                                </Typography>
+                                <Typography variant="caption" color="#8696a0" noWrap display="block">
+                                  {m.code?.language} · {m.senderName}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          ))}
+                        </>
+                      )}
+
+                      {(!showMsgs || matchedMsgs.length === 0) &&
+                        (!showFiles || matchedFiles.length === 0) &&
+                        (!showCode || matchedCode.length === 0) && (
+                          <Typography variant="body2" color="#8696a0" textAlign="center" py={2}>
+                            No results found for &ldquo;{msgSearch}&rdquo;
+                          </Typography>
+                        )}
+                    </Box>
+                  );
+                })()}
+                </Box>
               </Box>
             )}
 
@@ -1136,6 +1289,7 @@ export default function WhatsAppChatPage() {
                 return (
                   <Box
                     key={msg.id}
+                    id={`msg-${msg.id}`}
                     sx={{
                       alignSelf: isMine ? "flex-end" : "flex-start",
                       maxWidth: { xs: "88%", md: "72%" },
@@ -1220,12 +1374,20 @@ export default function WhatsAppChatPage() {
                         {msg.media && (
                           <Box sx={{ mb: 0.5 }}>
                             {msg.media.kind === "image" && (
-                              <img
-                                src={getMediaFullUrl(msg.media.url)}
-                                alt={msg.media.originalName}
-                                style={{ maxWidth: 260, borderRadius: 8, cursor: "pointer" }}
-                                onClick={() => setViewerMedia(msg.media!)}
-                              />
+                              <Box
+                                sx={{
+                                  borderRadius: 2,
+                                  overflow: "hidden",
+                                  display: "inline-block",
+                                }}
+                              >
+                                <img
+                                  src={getMediaFullUrl(msg.media.url)}
+                                  alt={msg.media.originalName}
+                                  style={{ maxWidth: 340, maxHeight: 280, width: "100%", height: "auto", display: "block", objectFit: "contain", cursor: "pointer" }}
+                                  onClick={() => setViewerMedia(msg.media!)}
+                                />
+                              </Box>
                             )}
                             {msg.media.kind === "video" && (
                               <video src={getMediaFullUrl(msg.media.url)} controls style={{ maxWidth: 260, borderRadius: 8 }} />
@@ -1260,7 +1422,29 @@ export default function WhatsAppChatPage() {
                             content={msg.code.content}
                           />
                         )}
-                        {msg.decryptedText && <Typography variant="body2">{msg.decryptedText}</Typography>}
+                        {msg.decryptedText && (
+                          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                            {msg.decryptedText.split(/(https?:\/\/[^\s]+|@[A-Za-z0-9_]+)/g).map((part, idx) =>
+                              /^https?:\/\//.test(part) ? (
+                                <a
+                                  key={idx}
+                                  href={part}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ color: "#53bdeb", textDecoration: "underline", wordBreak: "break-all" }}
+                                >
+                                  {part}
+                                </a>
+                              ) : /^@[A-Za-z0-9_]+/.test(part) ? (
+                                <Box component="span" key={idx} sx={{ color: "#00a884", fontWeight: 700 }}>
+                                  {part}
+                                </Box>
+                              ) : (
+                                <React.Fragment key={idx}>{part}</React.Fragment>
+                              )
+                            )}
+                          </Typography>
+                        )}
                       </>
                     )}
 
@@ -1439,26 +1623,72 @@ export default function WhatsAppChatPage() {
                   <CodeIcon />
                 </IconButton>
               </Tooltip>
-              <TextField
-                size="small"
-                fullWidth
-                placeholder="Type an E2E encrypted message..."
-                value={textInput}
-                onChange={(e) => handleTyping(e.target.value)}
-                onPaste={(e) => {
-                  const pasted = e.clipboardData.getData("text/plain");
-                  if (pasted && pasted.split(/\r?\n/).length > 10) {
-                    setPastePromptText(pasted);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                sx={{ bgcolor: "#2a3942", borderRadius: 2, input: { color: "#e9edef" } }}
-              />
+              <Box sx={{ position: "relative", flex: 1 }}>
+                {(() => {
+                  const mMatch = textInput.match(/(?:^|\s)@([A-Za-z0-9_]*)$/);
+                  if (!mMatch || !activeRoom?.members?.length) return null;
+                  const q = mMatch[1].toLowerCase();
+                  const candidates = activeRoom.members.filter(
+                    (m) => m.id !== me.id && m.name.toLowerCase().includes(q)
+                  );
+                  if (!candidates.length) return null;
+                  return (
+                    <Paper
+                      sx={{
+                        position: "absolute",
+                        bottom: "100%",
+                        left: 0,
+                        mb: 1,
+                        minWidth: 220,
+                        maxHeight: 180,
+                        overflowY: "auto",
+                        bgcolor: "#233138",
+                        color: "#e9edef",
+                        border: "1px solid #2a3942",
+                        borderRadius: 2,
+                        zIndex: 20,
+                        boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+                      }}
+                    >
+                      {candidates.map((m) => (
+                        <MenuItem
+                          key={m.id}
+                          onClick={() => {
+                            const replaced = textInput.replace(/@([A-Za-z0-9_]*)$/, `@${m.name.replace(/\s+/g, "_")} `);
+                            setTextInput(replaced);
+                          }}
+                          sx={{ fontSize: "0.875rem", "&:hover": { bgcolor: "#182229" } }}
+                        >
+                          <Avatar src={m.avatar ? getMediaFullUrl(m.avatar) : undefined} sx={{ width: 24, height: 24, mr: 1.25, fontSize: "0.75rem", bgcolor: "#00a884", color: "#111b21" }}>
+                            {m.name[0]?.toUpperCase()}
+                          </Avatar>
+                          {m.name}
+                        </MenuItem>
+                      ))}
+                    </Paper>
+                  );
+                })()}
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Type an E2E encrypted message..."
+                  value={textInput}
+                  onChange={(e) => handleTyping(e.target.value)}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData("text/plain");
+                    if (pasted && pasted.split(/\r?\n/).length > 10) {
+                      setPastePromptText(pasted);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  sx={{ bgcolor: "#2a3942", borderRadius: 2, input: { color: "#e9edef" } }}
+                />
+              </Box>
               <IconButton color={recording ? "error" : "inherit"} onClick={toggleVoiceRecording}>
                 {recording ? <StopIcon /> : <MicIcon />}
               </IconButton>
@@ -1513,6 +1743,17 @@ export default function WhatsAppChatPage() {
         >
           Reply
         </MenuItem>
+        {msgMenuAnchor?.msg.media && (
+          <MenuItem
+            onClick={() => {
+              const m = msgMenuAnchor.msg.media!;
+              setMsgMenuAnchor(null);
+              downloadMediaFile(m.url, m.originalName);
+            }}
+          >
+            Download
+          </MenuItem>
+        )}
         {msgMenuAnchor?.msg.senderId === me.id && (
           <MenuItem
             onClick={() => {
@@ -1534,6 +1775,17 @@ export default function WhatsAppChatPage() {
         >
           Delete for me
         </MenuItem>
+        {msgMenuAnchor?.msg.media && (
+          <MenuItem
+            onClick={() => {
+              const m = msgMenuAnchor.msg.media!;
+              setMsgMenuAnchor(null);
+              downloadMediaFile(m.url, m.originalName);
+            }}
+          >
+            Download
+          </MenuItem>
+        )}
         {msgMenuAnchor?.msg.senderId === me.id && (
           <MenuItem
             onClick={() => {
@@ -1717,6 +1969,8 @@ export default function WhatsAppChatPage() {
                     { method: "POST", body: JSON.stringify({ codeOrPhone: directTarget.trim() }) },
                     token
                   );
+                  const dmKey = await deriveKeyFromCode(room.id);
+                  saveRoomKey(room.id, dmKey);
                   setCreateRoomOpen(false);
                   setJoinRoomOpen(false);
                   setDirectTarget("");
@@ -1909,26 +2163,44 @@ export default function WhatsAppChatPage() {
           ))}
         </DialogContent>
         <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2, pt: 1.5, borderTop: "1px solid #222e35" }}>
-          {activeRoom && !(activeRoom.type === "direct" && activeRoom.memberIds.length === 1) ? (
-            <Button
-              sx={{ color: "#f15c6d", textTransform: "none", fontWeight: 600 }}
-              onClick={async () => {
-                try {
-                  await chatFetch(`/rooms/${activeRoom.id}/leave`, { method: "POST", body: "{}" }, token);
-                  setRoomInfoOpen(false);
-                  setActiveRoomId(null);
-                  await refreshRooms();
-                  setToast(`Left ${activeRoom.name}`);
-                } catch (err) {
-                  setToast(err instanceof Error ? err.message : "Failed to leave group");
-                }
-              }}
-            >
-              Leave Group
-            </Button>
-          ) : (
-            <Box />
-          )}
+          <Box sx={{ display: "flex", gap: 1 }}>
+            {activeRoom && (
+              <Button
+                sx={{ color: "#8696a0", textTransform: "none", fontWeight: 600 }}
+                onClick={async () => {
+                  try {
+                    await chatFetch(`/rooms/${activeRoom.id}/clear`, { method: "POST", body: "{}" }, token);
+                    setMessages([]);
+                    setRoomInfoOpen(false);
+                    await refreshRooms();
+                    setToast("Chat cleared");
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "Failed to clear chat");
+                  }
+                }}
+              >
+                Clear Chat
+              </Button>
+            )}
+            {activeRoom && !(activeRoom.type === "direct" && activeRoom.memberIds.length === 1) && (
+              <Button
+                sx={{ color: "#f15c6d", textTransform: "none", fontWeight: 600 }}
+                onClick={async () => {
+                  try {
+                    await chatFetch(`/rooms/${activeRoom.id}/leave`, { method: "POST", body: "{}" }, token);
+                    setRoomInfoOpen(false);
+                    setActiveRoomId(null);
+                    await refreshRooms();
+                    setToast(`Left ${activeRoom.name}`);
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "Failed to leave group");
+                  }
+                }}
+              >
+                Leave Group
+              </Button>
+            )}
+          </Box>
           <Button onClick={() => setRoomInfoOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
             Close
           </Button>
@@ -1936,10 +2208,51 @@ export default function WhatsAppChatPage() {
       </Dialog>
 
       {/* Full-size Media Viewer */}
-      <Dialog open={Boolean(viewerMedia)} onClose={() => setViewerMedia(null)} maxWidth="md">
-        <DialogContent>
+      <Dialog
+        open={Boolean(viewerMedia)}
+        onClose={() => setViewerMedia(null)}
+        fullScreen
+        PaperProps={{
+          sx: {
+            bgcolor: "rgba(11, 20, 26, 0.96)",
+            color: "#e9edef",
+          },
+        }}
+      >
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 3, py: 1.5 }}>
+          <Typography variant="body2" noWrap sx={{ maxWidth: 420, color: "#e9edef" }}>
+            {viewerMedia?.originalName || "Image"}
+          </Typography>
+          <Box sx={{ display: "flex", gap: 1 }}>
+            {viewerMedia && (
+              <IconButton
+                size="small"
+                onClick={() => downloadMediaFile(viewerMedia.url, viewerMedia.originalName)}
+                sx={{ color: "#e9edef", bgcolor: "#202c33", "&:hover": { bgcolor: "#2a3942" } }}
+              >
+                <DownloadIcon fontSize="small" />
+              </IconButton>
+            )}
+            <IconButton
+              size="small"
+              onClick={() => setViewerMedia(null)}
+              sx={{ color: "#e9edef", bgcolor: "#202c33", "&:hover": { bgcolor: "#2a3942" } }}
+            >
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </Box>
+        </Box>
+        <DialogContent
+          onClick={() => setViewerMedia(null)}
+          sx={{ p: 2, display: "flex", alignItems: "center", justifyContent: "center", bgcolor: "transparent" }}
+        >
           {viewerMedia?.kind === "image" && (
-            <img src={getMediaFullUrl(viewerMedia.url)} alt={viewerMedia.originalName} style={{ maxWidth: "100%" }} />
+            <img
+              src={getMediaFullUrl(viewerMedia.url)}
+              alt={viewerMedia.originalName}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: "92vw", maxHeight: "88vh", objectFit: "contain", borderRadius: 4 }}
+            />
           )}
         </DialogContent>
       </Dialog>

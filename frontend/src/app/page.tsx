@@ -6,7 +6,7 @@ import Layout from '../components/Layout';
 
 const TOOLS = [
   {
-    title: 'EasyChat',
+    title: 'Pager',
     description: 'Real-time E2E encrypted WhatsApp-style chat with Phone+OTP, Guest rooms, voice notes & media.',
     href: '/chat',
   },
