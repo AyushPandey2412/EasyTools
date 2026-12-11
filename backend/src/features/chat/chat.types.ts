@@ -8,6 +8,7 @@ export interface ChatUser {
   avatar?: string;
   about: string;
   guestCode?: string;
+  guestRecoveryCode?: string;
   guestExpiresAt?: string;
   online: boolean;
   lastSeen: string;

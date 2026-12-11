@@ -67,6 +67,7 @@ interface ChatUser {
   avatar?: string;
   about: string;
   guestCode?: string;
+  guestRecoveryCode?: string;
   online: boolean;
   lastSeen: string;
   blockedUserIds: string[];
@@ -1912,7 +1913,7 @@ export default function WhatsAppChatPage() {
               </Select>
               {newRoomType === "direct" ? (
                 <TextField
-                  label="4-Digit Guest Code or Phone Number"
+                  label="Guest Code or Phone Number"
                   size="small"
                   value={directTarget}
                   onChange={(e) => setDirectTarget(e.target.value)}
@@ -2551,10 +2552,10 @@ export default function WhatsAppChatPage() {
             Save Profile
           </Button>
 
-          {me.type === "guest" && me.guestCode && (
+          {me.type === "guest" && me.guestRecoveryCode && (
             <Box sx={{ p: 1.5, bgcolor: "#202c33", borderRadius: 2 }}>
               <Typography variant="caption" color="#8696a0">
-                Guest Recovery Code (15 days): <strong style={{ color: "#00a884" }}>{me.guestCode}</strong>
+                Guest Recovery Code (15 days): <strong style={{ color: "#00a884" }}>{me.guestRecoveryCode}</strong>
               </Typography>
             </Box>
           )}

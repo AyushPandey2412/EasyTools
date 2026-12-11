@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: easytools-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    numInstances: 1
+    healthCheckPath: /health/db
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: OTP_PROVIDER
+        value: disabled
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true

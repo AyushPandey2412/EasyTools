@@ -86,14 +86,17 @@ export class ChatService {
   static createGuestSession(name: string, avatar?: string, recoveryCode?: string) {
     if (recoveryCode && recoveryCode.trim()) {
       const cleanCode = recoveryCode.trim();
+      if (env.NODE_ENV === "production" && cleanCode.length < 16) {
+        throw new Error("Legacy short guest codes cannot be used in production");
+      }
       const existing = Object.values(chatStore.users).find(
         (u) =>
           u.type === "guest" &&
-          u.guestCode === cleanCode &&
+          (u.guestRecoveryCode === cleanCode || (env.NODE_ENV !== "production" && !u.guestRecoveryCode && u.guestCode === cleanCode)) &&
           (!u.guestExpiresAt || new Date(u.guestExpiresAt).getTime() > Date.now())
       );
       if (!existing) {
-        throw new Error("Invalid or expired 4-digit recovery code");
+        throw new Error("Invalid or expired recovery code");
       }
       existing.online = true;
       existing.lastSeen = new Date().toISOString();
@@ -107,9 +110,9 @@ export class ChatService {
         .filter((u) => u.type === "guest" && u.guestCode)
         .map((u) => u.guestCode)
     );
-    let guestCode = String(crypto.randomInt(1000, 10000));
+    let guestCode = crypto.randomBytes(12).toString("base64url");
     while (usedCodes.has(guestCode)) {
-      guestCode = String(crypto.randomInt(1000, 10000));
+      guestCode = crypto.randomBytes(12).toString("base64url");
     }
     const user: ChatUser = {
       id: `guest_${crypto.randomUUID()}`,
@@ -118,6 +121,7 @@ export class ChatService {
       avatar,
       about: "Guest user",
       guestCode,
+      guestRecoveryCode: crypto.randomBytes(24).toString("base64url"),
       guestExpiresAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
       online: true,
       lastSeen: new Date().toISOString(),

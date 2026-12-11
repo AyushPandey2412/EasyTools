@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { otpProvider } from "../../../../config/env.js";
 import { getMediaKind, saveUploadedFile } from "../../../../features/chat/chat.adapters.js";
 import { ChatService } from "../../../../features/chat/chat.service.js";
 import { chatStore, loadMedia, persistStore } from "../../../../features/chat/chat.store.js";
@@ -24,6 +25,7 @@ function requireChatAuth(request: FastifyRequest, reply: FastifyReply): string |
 export const chatRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Auth: Request & Verify OTP
   fastify.post("/auth/otp/request", async (request, reply) => {
+    if (otpProvider === "disabled") return reply.status(503).send({ success: false, message: "Phone login is disabled" });
     const schema = z.object({ phone: z.string().min(6) });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Valid phone number required" });
@@ -32,6 +34,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/auth/otp/verify", async (request, reply) => {
+    if (otpProvider === "disabled") return reply.status(503).send({ success: false, message: "Phone login is disabled" });
     const schema = z.object({ phone: z.string().min(6), code: z.string().length(6), name: z.string().optional() });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Phone and 6-digit OTP required" });
@@ -53,7 +56,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid guest payload" });
     if (!parsed.data.recoveryCode && !parsed.data.name?.trim()) {
-      return reply.status(400).send({ success: false, message: "Display name or 4-digit recovery code required" });
+      return reply.status(400).send({ success: false, message: "Display name or recovery code required" });
     }
     try {
       const data = ChatService.createGuestSession(parsed.data.name || "Guest", parsed.data.avatar, parsed.data.recoveryCode);
@@ -64,6 +67,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post("/auth/upgrade", async (request, reply) => {
+    if (otpProvider === "disabled") return reply.status(503).send({ success: false, message: "Phone login is disabled" });
     const userId = requireChatAuth(request, reply);
     if (!userId) return;
     const schema = z.object({ phone: z.string().min(6), code: z.string().length(6) });
@@ -111,7 +115,11 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     const rooms = ChatService.getUserRooms(userId).map((room) => {
       const msgs = (chatStore.messages[room.id] || []).filter((m) => !m.deletedForUserIds.includes(userId));
       const unreadCount = msgs.filter((m) => m.senderId !== userId && !m.readBy.includes(userId)).length;
-      const members = room.memberIds.map((id) => chatStore.users[id]).filter(Boolean);
+      const members = room.memberIds.map((id) => chatStore.users[id]).filter(Boolean).map((member) => {
+        const publicUser = { ...member };
+        delete publicUser.guestRecoveryCode;
+        return publicUser;
+      });
       return { ...room, unreadCount, lastMessage: msgs[msgs.length - 1] || null, members };
     });
     return { success: true, data: rooms };

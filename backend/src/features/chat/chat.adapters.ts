@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { saveMedia } from "./chat.store.js";
+import { otpProvider } from "../../config/env.js";
 
 // ============================================================================
 // Pluggable OTP Adapter (DEV | TWILIO | FIREBASE)
@@ -11,7 +12,9 @@ export interface OtpSendResult {
 }
 
 export async function sendOtp(phone: string, otp: string): Promise<OtpSendResult> {
-  const provider = (process.env.OTP_PROVIDER || "dev").toLowerCase();
+  const provider = otpProvider;
+
+  if (provider === "disabled") throw new Error("Phone login is disabled");
 
   if (provider === "twilio") {
     const sid = process.env.TWILIO_ACCOUNT_SID;
@@ -37,16 +40,6 @@ export async function sendOtp(phone: string, otp: string): Promise<OtpSendResult
       throw new Error(`Twilio SMS failed with status ${res.status}`);
     }
     return { provider: "twilio" };
-  }
-
-  if (provider === "firebase") {
-    const apiKey = process.env.FIREBASE_WEB_API_KEY;
-    if (!apiKey) {
-      throw new Error("FIREBASE_WEB_API_KEY missing in environment");
-    }
-    // Firebase Phone Auth is initiated client-side or via Identity Toolkit
-    console.log(`[Firebase OTP Adapter] Prepared OTP ${otp} for ${phone}`);
-    return { provider: "firebase" };
   }
 
   // Default DEV mode: prints OTP to server console & returns it for dev banner

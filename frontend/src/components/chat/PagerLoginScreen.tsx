@@ -12,6 +12,7 @@ export interface PagerAuthUser {
   avatar?: string;
   about: string;
   guestCode?: string;
+  guestRecoveryCode?: string;
 }
 
 interface PagerLoginScreenProps {
@@ -97,6 +98,8 @@ export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: str
 }
 
 export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreenProps) {
+  const phoneAuthEnabled = process.env.NEXT_PUBLIC_PHONE_AUTH_ENABLED === "true" ||
+    (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_PHONE_AUTH_ENABLED !== "false");
   const [authTab, setAuthTab] = useState<"guest" | "phone" | "recover">("guest");
   const [guestName, setGuestName] = useState("");
   const [recoverCode, setRecoverCode] = useState("");
@@ -167,7 +170,7 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
     try {
       const data = await chatFetch<{ token: string; user: PagerAuthUser }>("/auth/otp/verify", {
         method: "POST",
-        body: JSON.stringify({ phone: phoneInput.trim(), otp: otpInput.trim(), name: guestName.trim() || undefined }),
+        body: JSON.stringify({ phone: phoneInput.trim(), code: otpInput.trim(), name: guestName.trim() || undefined }),
       });
       localStorage.setItem("easytools_chat_token", data.token);
       onAuthenticated(data.token, data.user);
@@ -287,7 +290,7 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
               { id: "phone", label: "Phone + OTP" },
               { id: "recover", label: "Recover Code" },
             ] as const
-          ).map((t) => (
+          ).filter((t) => phoneAuthEnabled || t.id !== "phone").map((t) => (
             <Button
               key={t.id}
               fullWidth
@@ -423,12 +426,12 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
         {authTab === "recover" && (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <TextField
-              label="4-Digit Guest Code"
+              label="Guest Recovery Code"
               size="small"
               value={recoverCode}
               onChange={(e) => setRecoverCode(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleRecoverGuest()}
-              placeholder="e.g. 3323"
+              placeholder="Enter your private recovery code"
               fullWidth
               sx={{
                 "& .MuiOutlinedInput-root": { bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" } },

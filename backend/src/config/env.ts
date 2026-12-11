@@ -19,6 +19,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters long"),
   COOKIE_SECRET: z.string().min(32, "COOKIE_SECRET must be at least 32 characters long"),
   CORS_ORIGIN: z.string().min(1, "CORS_ORIGIN is required").default("http://localhost:3000"),
+  OTP_PROVIDER: z.enum(["dev", "twilio", "disabled"]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -35,4 +36,16 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+export const otpProvider = env.OTP_PROVIDER ?? (env.NODE_ENV === "production" ? "disabled" : "dev");
+if (env.NODE_ENV === "production") {
+  if (otpProvider === "dev") {
+    throw new Error("Development OTP provider cannot be used in production");
+  }
+  if (otpProvider === "twilio" && (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_FROM_NUMBER)) {
+    throw new Error("Twilio OTP requires account credentials and a sender number");
+  }
+  if (env.CORS_ORIGIN.split(",").some((origin) => !origin.trim().startsWith("https://"))) {
+    throw new Error("Production CORS_ORIGIN must contain HTTPS origins only");
+  }
+}
 export type Env = typeof env;

@@ -1394,7 +1394,7 @@ export default function CodeSpacePage() {
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
           <TextField
-            label="4-Digit Guest Code, Phone, or User ID"
+            label="Guest Code, Phone, or User ID"
             size="small"
             value={memberUserId}
             onChange={(e) => setMemberUserId(e.target.value)}

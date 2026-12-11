@@ -1,5 +1,7 @@
 # Easy Tools
 
+For Vercel frontend and container backend setup, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
 A full-stack modular productivity and engineering tools suite built with **Fastify**, **Sequelize**, **PostgreSQL**, **Next.js (App Router)**, **Material UI (MUI)**, and **Tailwind CSS**.
 
 ---
