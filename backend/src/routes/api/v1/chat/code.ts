@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { ChatService } from "../../../../features/chat/chat.service.js";
 import { CodeSpaceError, CodeSpaceService } from "../../../../features/chat/codeSpace.service.js";
+import { chatStore } from "../../../../features/chat/chat.store.js";
 
 function requireAuth(request: FastifyRequest, reply: FastifyReply): string | null {
   const auth = request.headers.authorization;
@@ -36,7 +37,6 @@ export const codeSpaceRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/spaces", async (request, reply) => {
     const userId = requireAuth(request, reply);
     if (!userId) return;
-    const { chatStore } = await import("../../../../features/chat/chat.store");
     const spaces = CodeSpaceService.listSpaces(userId).map((s) => ({
       ...s,
       members: s.members.map((m) => ({
@@ -109,7 +109,6 @@ export const codeSpaceRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid member payload" });
     try {
       const q = parsed.data.targetUserId.trim();
-      const { chatStore } = await import("../../../../features/chat/chat.store");
       const matchedUser =
         chatStore.users[q] ||
         Object.values(chatStore.users).find((u) => u.guestCode === q || u.phone === q);
