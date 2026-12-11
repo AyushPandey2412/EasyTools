@@ -1212,15 +1212,53 @@ export default function CodeSpacePage() {
       </Dialog>
 
       {/* Create Space Dialog */}
-      <Dialog open={newSpaceOpen} onClose={() => setNewSpaceOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Create Code Space</DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
-          <TextField label="Space Name" value={newSpaceName} onChange={(e) => setNewSpaceName(e.target.value)} fullWidth />
+      <Dialog
+        open={newSpaceOpen}
+        onClose={() => setNewSpaceOpen(false)}
+        fullWidth
+        maxWidth="xs"
+        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+          Create Code Space
+        </DialogTitle>
+        <DialogContent sx={{ pt: "16px !important" }}>
+          <TextField
+            label="Space Name"
+            size="small"
+            value={newSpaceName}
+            onChange={(e) => setNewSpaceName(e.target.value)}
+            onKeyDown={async (e) => {
+              if (e.key !== "Enter" || !newSpaceName.trim()) return;
+              e.preventDefault();
+              try {
+                const created = await chatFetch<CodeSpace>(
+                  "/code/spaces",
+                  { method: "POST", body: JSON.stringify({ name: newSpaceName, roomId: linkRoomId }) },
+                  token
+                );
+                setSpaces((prev) => [{ ...created, myRole: "owner" }, ...prev]);
+                setActiveSpaceId(created.id);
+                setNewSpaceName("");
+                setNewSpaceOpen(false);
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "Failed to create space");
+              }
+            }}
+            fullWidth
+            sx={{
+              "& .MuiOutlinedInput-root": { bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" } },
+              "& .MuiInputLabel-root": { color: "#8696a0" },
+            }}
+          />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setNewSpaceOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
+          <Button onClick={() => setNewSpaceOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+            Cancel
+          </Button>
           <Button
             variant="contained"
+            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
             onClick={async () => {
               try {
                 const created = await chatFetch<CodeSpace>(
