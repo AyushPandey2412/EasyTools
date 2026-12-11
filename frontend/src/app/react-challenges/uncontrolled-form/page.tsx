@@ -44,7 +44,7 @@ function Input({label,name,type='text',defaultValue}:InputProps){
 
 export default function UncontrolledFormPage() {
 
-const handleSubmit=(e:any)=>{
+const handleSubmit=(e:React.FormEvent<HTMLFormElement>)=>{
 e.preventDefault();
 
 const formData=new FormData(e.currentTarget);

@@ -58,7 +58,7 @@ export interface ChatMessage {
   roomId: string;
   senderId: string;
   senderName: string;
-  // For E2E encrypted text, `ciphertext` + `iv` are stored; server never sees plaintext
+  // Client-encrypted text; current room keys can be derived from server-known identifiers.
   ciphertext?: string;
   iv?: string;
   // Fallback plaintext only for system notices (e.g. "User joined")

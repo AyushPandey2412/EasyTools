@@ -49,9 +49,9 @@
 
   const cards=Array.from({length:6},(_,i)=>i+1);
 
-  let duplicates=cards.map((item)=>( [item ,item]))
+  const duplicates=cards.map((item)=>( [item ,item]))
 
-  let flattedarray=duplicates.flat()
+  const flattedarray=duplicates.flat()
 
   console.log(cards)
 
@@ -61,7 +61,7 @@
 
 
   for (let i=flattedarray.length-1; i>0;i--){
-      let j=Math.floor(Math.random()*(i+1));
+      const j=Math.floor(Math.random()*(i+1));
 
 
   [flattedarray[i], flattedarray[j]] = [flattedarray[j], flattedarray[i]];

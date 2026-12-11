@@ -134,3 +134,11 @@ This runs Fastify on `http://localhost:4000` (blue output) and Next.js on `http:
 - Fastify API Health: `GET http://localhost:4000/health`
 - Database Connection Health: `GET http://localhost:4000/health/db`
 - Frontend Web App: `http://localhost:3000`
+
+## Chat and Code Space storage
+
+Run `npm run db:setup --prefix backend` to apply `backend/sql/schema.sql` to the PostgreSQL database named in `backend/.env`, then run `npm run db:verify --prefix backend`. Chat users, rooms, messages, and Code Spaces are stored in the `chat_state` JSONB row. New media uploads are stored in the `chat_media` table as `bytea`. The first startup imports an existing `backend/data/chat-store.json` if the database has no chat state yet; keep a backup of that file until you verify the import. Existing files in `backend/uploads/chat` are not imported automatically.
+
+The current JSONB state design is for a single backend process. Do not run multiple backend instances against the same state row: concurrent writers can overwrite each other. PostgreSQL has no application level limit on the number of images, but storage is finite and each upload is limited to 25 MB by the API. Large media libraries will grow the database and its backups; monitor disk use and set retention or quotas before public deployment.
+
+Chat text uses AES-GCM only on HTTPS or localhost. The old insecure LAN fallback is disabled. Room codes created now are 32 characters; old six character codes and the room ID based key scheme do not provide true end-to-end secrecy. Use HTTPS and treat server operators as able to derive those keys.

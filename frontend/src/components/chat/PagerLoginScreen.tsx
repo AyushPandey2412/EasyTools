@@ -90,7 +90,7 @@ export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: str
         {label}
       </Typography>
       <Typography variant="caption" sx={{ position: "absolute", bottom: 28, color: "#667781", fontSize: "0.72rem" }}>
-        End-to-end encrypted
+        Encrypted chat on HTTPS
       </Typography>
     </Box>
   );
@@ -274,7 +274,7 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
               Pager<span style={{ color: "#00a884" }}>.</span>
             </Typography>
             <Typography variant="caption" color="#8696a0">
-              {subtitle || "End-to-end encrypted chat & Code Space"}
+              {subtitle || "Encrypted chat & Code Space"}
             </Typography>
           </Box>
         </Box>

@@ -958,7 +958,7 @@ export default function WhatsAppChatPage() {
               Pager
             </Typography>
             <Typography variant="body2" color="#8696a0" textAlign="center" maxWidth={420}>
-              Select a chat, search a registered phone number, or create/join an E2E encrypted room.
+              Select a chat, search a registered phone number, or create/join an encrypted room.
             </Typography>
           </Box>
         ) : (
@@ -988,7 +988,7 @@ export default function WhatsAppChatPage() {
               </Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                 {activeRoom.code && (
-                  <Tooltip title="Copy E2E Share Link">
+                  <Tooltip title="Copy room code">
                     <IconButton color="inherit" onClick={copyShareLink}>
                       <ContentCopyIcon fontSize="small" />
                     </IconButton>
@@ -1874,7 +1874,7 @@ export default function WhatsAppChatPage() {
           {roomModalTab === "join" || joinRoomOpen ? (
             <>
               <TextField
-                label="6-Character Room Code"
+                label="Room Code"
                 size="small"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
@@ -1906,7 +1906,7 @@ export default function WhatsAppChatPage() {
                 MenuProps={{ PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" } } }}
                 sx={{ bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" }, "& .MuiSvgIcon-root": { color: "#8696a0" } }}
               >
-                <MenuItem value="guest_room">Shareable Guest Room (6-char code)</MenuItem>
+                <MenuItem value="guest_room">Shareable Guest Room (secure code)</MenuItem>
                 {me?.type !== "guest" && <MenuItem value="group">Group Chat</MenuItem>}
                 <MenuItem value="direct">1-on-1 Direct Chat</MenuItem>
               </Select>

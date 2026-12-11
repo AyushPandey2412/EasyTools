@@ -81,7 +81,7 @@ const  handleData= async (pagenum:number)=>{
 
     const {results}=data;
 
-    const charpromise=results.map(async(item:any)=>{
+    const charpromise=results.map(async(item:char)=>{
       try {
         const firstepisodeurl=item.episode[0]
         if (!firstepisodeurl) return item;

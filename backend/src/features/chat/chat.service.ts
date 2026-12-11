@@ -14,7 +14,7 @@ function hashPassword(password: string): string {
 function generateRoomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 32; i++) {
     code += chars[crypto.randomInt(0, chars.length)];
   }
   return code;

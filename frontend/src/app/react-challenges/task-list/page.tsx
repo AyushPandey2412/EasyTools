@@ -49,7 +49,7 @@ Settasks((prev)=> prev.map((item)=> item.id === id ? {...item ,completed:!item.c
 }
 
 
-const handlesubmit=(e:any)=>{
+const handlesubmit=(e:React.FormEvent<HTMLFormElement>)=>{
 e.preventDefault()
 
 const newtask:Task={

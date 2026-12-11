@@ -4,6 +4,7 @@ import { Server as SocketIOServer } from "socket.io";
 import { env } from "../../config/env.js";
 import { ChatService } from "./chat.service.js";
 import { chatStore, persistStore } from "./chat.store.js";
+import { CodeSpaceService } from "./codeSpace.service.js";
 import type { ChatMessage } from "./chat.types.js";
 
 function computeExpiry(timer: "off" | "24h" | "7d"): string | undefined {
@@ -21,11 +22,31 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     },
   });
 
+  const emitToRoomMembers = (roomId: string, event: string, payload: unknown, exceptUserId?: string) => {
+    const room = chatStore.rooms[roomId];
+    if (!room) return;
+    for (const client of io.sockets.sockets.values()) {
+      const recipientId = client.data.userId as string;
+      if (recipientId !== exceptUserId && room.memberIds.includes(recipientId)) client.emit(event, payload);
+    }
+  };
+  const emitToSpaceMembers = (spaceId: string, event: string, payload: unknown, exceptUserId?: string) => {
+    const space = chatStore.spaces[spaceId];
+    if (!space) return;
+    for (const client of io.sockets.sockets.values()) {
+      const recipientId = client.data.userId as string;
+      if (recipientId !== exceptUserId && client.rooms.has(`space:${spaceId}`) && CodeSpaceService.getUserRole(space, recipientId)) {
+        client.emit(event, payload);
+      }
+    }
+  };
+
   io.use((socket, next) => {
     try {
       const token = socket.handshake.auth?.token as string | undefined;
       if (!token) return next(new Error("Authentication required"));
       const payload = ChatService.verifyToken(token);
+      if (!chatStore.users[payload.userId]) return next(new Error("User not found"));
       socket.data.userId = payload.userId;
       next();
     } catch {
@@ -36,6 +57,11 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
   io.on("connection", (socket) => {
     const userId = socket.data.userId as string;
     const user = chatStore.users[userId];
+    const canAccessRoom = (roomId: string) => Boolean(chatStore.rooms[roomId]?.memberIds.includes(userId));
+    const canAccessSpace = (spaceId: string) => {
+      const space = chatStore.spaces[spaceId];
+      return Boolean(space && CodeSpaceService.getUserRole(space, userId));
+    };
     if (user) {
       user.online = true;
       user.lastSeen = new Date().toISOString();
@@ -57,11 +83,13 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     });
 
     socket.on("typing:start", (roomId: string) => {
-      socket.to(roomId).emit("typing:update", { roomId, userId, name: user?.name || "Someone", typing: true });
+      if (!canAccessRoom(roomId)) return;
+      emitToRoomMembers(roomId, "typing:update", { roomId, userId, name: user?.name || "Someone", typing: true }, userId);
     });
 
     socket.on("typing:stop", (roomId: string) => {
-      socket.to(roomId).emit("typing:update", { roomId, userId, name: user?.name || "Someone", typing: false });
+      if (!canAccessRoom(roomId)) return;
+      emitToRoomMembers(roomId, "typing:update", { roomId, userId, name: user?.name || "Someone", typing: false }, userId);
     });
 
     socket.on(
@@ -108,21 +136,23 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         room.updatedAt = msg.createdAt;
         persistStore();
 
-        io.to(room.id).emit("message:new", msg);
+        emitToRoomMembers(room.id, "message:new", msg);
       }
     );
 
     socket.on("message:delivered", ({ roomId, messageId }: { roomId: string; messageId: string }) => {
+      if (!canAccessRoom(roomId)) return;
       const msgs = chatStore.messages[roomId];
       const msg = msgs?.find((m) => m.id === messageId);
       if (msg && !msg.deliveredTo.includes(userId)) {
         msg.deliveredTo.push(userId);
         persistStore();
-        io.to(roomId).emit("message:status", { roomId, messageId, deliveredTo: msg.deliveredTo, readBy: msg.readBy });
+        emitToRoomMembers(roomId, "message:status", { roomId, messageId, deliveredTo: msg.deliveredTo, readBy: msg.readBy });
       }
     });
 
     socket.on("message:read", ({ roomId, messageIds }: { roomId: string; messageIds: string[] }) => {
+      if (!canAccessRoom(roomId)) return;
       const msgs = chatStore.messages[roomId];
       if (!msgs) return;
       let updated = false;
@@ -132,7 +162,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
           if (!msg.deliveredTo.includes(userId)) msg.deliveredTo.push(userId);
           msg.readBy.push(userId);
           updated = true;
-          io.to(roomId).emit("message:status", { roomId, messageId: id, deliveredTo: msg.deliveredTo, readBy: msg.readBy });
+          emitToRoomMembers(roomId, "message:status", { roomId, messageId: id, deliveredTo: msg.deliveredTo, readBy: msg.readBy });
         }
       }
       if (updated) persistStore();
@@ -141,6 +171,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     socket.on(
       "message:edit",
       ({ roomId, messageId, ciphertext, iv }: { roomId: string; messageId: string; ciphertext: string; iv: string }) => {
+        if (!canAccessRoom(roomId)) return;
         const msg = chatStore.messages[roomId]?.find((m) => m.id === messageId);
         if (!msg || msg.senderId !== userId || msg.deletedForEveryone) return;
         msg.ciphertext = ciphertext;
@@ -148,13 +179,14 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         msg.edited = true;
         (msg as unknown as { editedAt?: string }).editedAt = new Date().toISOString();
         persistStore();
-        io.to(roomId).emit("message:updated", msg);
+        emitToRoomMembers(roomId, "message:updated", msg);
       }
     );
 
     socket.on(
       "message:delete",
       ({ roomId, messageId, scope }: { roomId: string; messageId: string; scope: "me" | "everyone" }) => {
+        if (!canAccessRoom(roomId)) return;
         const msg = chatStore.messages[roomId]?.find((m) => m.id === messageId);
         if (!msg) return;
         if (scope === "everyone" && msg.senderId === userId) {
@@ -163,7 +195,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
           msg.iv = undefined;
           msg.media = undefined;
           persistStore();
-          io.to(roomId).emit("message:updated", msg);
+          emitToRoomMembers(roomId, "message:updated", msg);
         } else if (scope === "me") {
           if (!msg.deletedForUserIds.includes(userId)) {
             msg.deletedForUserIds.push(userId);
@@ -177,6 +209,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     socket.on(
       "message:react",
       ({ roomId, messageId, emoji }: { roomId: string; messageId: string; emoji: string }) => {
+        if (!canAccessRoom(roomId)) return;
         const msg = chatStore.messages[roomId]?.find((m) => m.id === messageId);
         if (!msg) return;
         const existingIdx = msg.reactions.findIndex((r) => r.userId === userId && r.emoji === emoji);
@@ -186,12 +219,13 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
           msg.reactions.push({ emoji, userId });
         }
         persistStore();
-        io.to(roomId).emit("message:updated", msg);
+        emitToRoomMembers(roomId, "message:updated", msg);
       }
     );
 
     // Code Space live collaboration events
     socket.on("codespace:join", (spaceId: string) => {
+      if (!canAccessSpace(spaceId)) return;
       socket.join(`space:${spaceId}`);
     });
 
@@ -202,18 +236,20 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
     socket.on(
       "codespace:presence",
       ({ spaceId, nodeId, mode }: { spaceId: string; nodeId: string | null; mode: "viewing" | "editing" }) => {
-        socket.to(`space:${spaceId}`).emit("codespace:presence:update", {
+        if (!canAccessSpace(spaceId) || !socket.rooms.has(`space:${spaceId}`)) return;
+        emitToSpaceMembers(spaceId, "codespace:presence:update", {
           spaceId,
           nodeId,
           userId,
           name: user?.name || "Someone",
           mode,
-        });
+        }, userId);
       }
     );
 
     socket.on("codespace:tree:changed", (spaceId: string) => {
-      socket.to(`space:${spaceId}`).emit("codespace:tree:refresh", { spaceId });
+      if (!canAccessSpace(spaceId) || !socket.rooms.has(`space:${spaceId}`)) return;
+      emitToSpaceMembers(spaceId, "codespace:tree:refresh", { spaceId }, userId);
     });
 
     socket.on("disconnect", () => {

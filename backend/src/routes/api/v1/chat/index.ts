@@ -1,11 +1,10 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { getMediaKind, saveUploadedFile } from "../../../../features/chat/chat.adapters.js";
 import { ChatService } from "../../../../features/chat/chat.service.js";
-import { chatStore } from "../../../../features/chat/chat.store.js";
+import { chatStore, loadMedia, persistStore } from "../../../../features/chat/chat.store.js";
 
 function requireChatAuth(request: FastifyRequest, reply: FastifyReply): string | null {
   const auth = request.headers.authorization;
@@ -232,6 +231,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
     if (!room) return reply.status(404).send({ success: false, message: "Room not found" });
     room.memberIds = room.memberIds.filter((id) => id !== userId);
     room.adminIds = room.adminIds.filter((id) => id !== userId);
+    persistStore();
     return { success: true, data: { left: true } };
   });
 
@@ -245,6 +245,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
         m.deletedForUserIds.push(userId);
       }
     }
+    persistStore();
     return { success: true, data: { cleared: true } };
   });
 
@@ -290,12 +291,13 @@ export const chatRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/media/:filename", async (request, reply) => {
     const { filename } = request.params as { filename: string };
     const safeName = path.basename(filename);
-    const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads/chat");
-    const fullPath = path.join(uploadDir, safeName);
-    if (!fs.existsSync(fullPath)) {
+    const media = await loadMedia(safeName);
+    if (!media) {
       return reply.status(404).send({ success: false, message: "File not found" });
     }
-    return reply.send(fs.createReadStream(fullPath));
+    reply.header("Content-Type", media.mimeType);
+    reply.header("X-Content-Type-Options", "nosniff");
+    return reply.send(media.content);
   });
 
   // 6. Block & Report

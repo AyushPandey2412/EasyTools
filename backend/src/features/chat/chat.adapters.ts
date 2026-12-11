@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
+import { saveMedia } from "./chat.store.js";
 
 // ============================================================================
 // Pluggable OTP Adapter (DEV | TWILIO | FIREBASE)
@@ -55,7 +55,7 @@ export async function sendOtp(phone: string, otp: string): Promise<OtpSendResult
 }
 
 // ============================================================================
-// Pluggable Storage Adapter (LOCAL | S3 | CLOUDINARY)
+// PostgreSQL media storage
 // ============================================================================
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -79,7 +79,7 @@ export const ALLOWED_MIME_TYPES = new Set([
 
 export function sanitizeFilename(filename: string): string {
   const base = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, "_");
-  return `${Date.now()}_${crypto.randomBytes(4).toString("hex")}_${base.slice(0, 80)}`;
+  return `${Date.now()}_${crypto.randomUUID()}_${base.slice(0, 80)}`;
 }
 
 export function getMediaKind(mimeType: string, isVoice?: boolean): "image" | "video" | "audio" | "voice" | "document" {
@@ -103,33 +103,7 @@ export async function saveUploadedFile(
   }
 
   const sanitizedName = sanitizeFilename(originalName);
-  const provider = (process.env.STORAGE_PROVIDER || "local").toLowerCase();
-
-  if (provider === "cloudinary") {
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const uploadPreset = process.env.CLOUDINARY_UPLOAD_PRESET;
-    if (!cloudName || !uploadPreset) {
-      throw new Error("Cloudinary env variables missing");
-    }
-    const form = new FormData();
-    form.append("file", new Blob([new Uint8Array(buffer)], { type: mimeType }), sanitizedName);
-    form.append("upload_preset", uploadPreset);
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, {
-      method: "POST",
-      body: form,
-    });
-    if (!res.ok) throw new Error("Cloudinary upload failed");
-    const data = (await res.json()) as { secure_url: string };
-    return { sanitizedName, url: data.secure_url };
-  }
-
-  // Default LOCAL disk storage
-  const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || "uploads/chat");
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-  const filePath = path.join(uploadDir, sanitizedName);
-  await fs.promises.writeFile(filePath, buffer);
+  await saveMedia(sanitizedName, mimeType, buffer);
   return {
     sanitizedName,
     url: `/api/v1/chat/media/${sanitizedName}`,

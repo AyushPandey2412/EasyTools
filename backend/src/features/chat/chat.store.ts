@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Pool } from "pg";
+import { env } from "../../config/env.js";
 import type { ChatMessage, ChatRoom, ChatUser, CodeNode, CodeSpace, CodeVersion, UserReport } from "./chat.types.js";
 
 interface StoreData {
@@ -15,7 +17,6 @@ interface StoreData {
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
 const STORE_FILE = path.join(DATA_DIR, "chat-store.json");
-const STORE_TMP_FILE = path.join(DATA_DIR, "chat-store.json.tmp");
 
 function loadStore(): StoreData {
   try {
@@ -40,18 +41,53 @@ function loadStore(): StoreData {
 }
 
 export const chatStore: StoreData = loadStore();
+const pool = new Pool({ connectionString: env.DATABASE_URL });
+let initialized = false;
+let writeQueue: Promise<void> = Promise.resolve();
+
+export async function initChatStore(): Promise<void> {
+  const result = await pool.query<{ data: StoreData }>("SELECT data FROM chat_state WHERE id = 1");
+  if (result.rows[0]) {
+    const data = result.rows[0].data;
+    Object.assign(chatStore, {
+      users: data.users || {}, rooms: data.rooms || {}, messages: data.messages || {},
+      reports: data.reports || [], otps: data.otps || {}, spaces: data.spaces || {},
+      nodes: data.nodes || {}, versions: data.versions || {},
+    });
+  } else {
+    await pool.query("INSERT INTO chat_state (id, data) VALUES (1, $1::jsonb)", [JSON.stringify(chatStore)]);
+  }
+  initialized = true;
+}
+
+export async function closeChatStore(): Promise<void> {
+  await writeQueue;
+  await pool.end();
+}
+
+export async function saveMedia(filename: string, mimeType: string, content: Buffer): Promise<void> {
+  await pool.query(
+    "INSERT INTO chat_media (id, filename, mime_type, content, size_bytes) VALUES ($1, $2, $3, $4, $5)",
+    [filename.split("_")[1], filename, mimeType, content, content.length]
+  );
+}
+
+export async function loadMedia(filename: string): Promise<{ mimeType: string; content: Buffer } | null> {
+  const result = await pool.query<{ mime_type: string; content: Buffer }>(
+    "SELECT mime_type, content FROM chat_media WHERE filename = $1", [filename]
+  );
+  const row = result.rows[0];
+  return row ? { mimeType: row.mime_type, content: row.content } : null;
+}
 
 export function persistStore(): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    // Atomic write: write temp file, then rename so JSON cannot corrupt
-    fs.writeFileSync(STORE_TMP_FILE, JSON.stringify(chatStore, null, 2), "utf-8");
-    fs.renameSync(STORE_TMP_FILE, STORE_FILE);
-  } catch (err) {
-    console.error("Failed to persist chat store:", err);
-  }
+  if (!initialized) return;
+  const snapshot = JSON.stringify(chatStore);
+  writeQueue = writeQueue
+    .catch((err) => console.error("Failed to persist chat store:", err))
+    .then(async () => {
+      await pool.query("UPDATE chat_state SET data = $1::jsonb, updated_at = now() WHERE id = 1", [snapshot]);
+    });
 }
 
 // Periodic cleanup for expired disappearing messages
@@ -73,4 +109,4 @@ setInterval(() => {
   if (changed) {
     persistStore();
   }
-}, 60_000);
+}, 60_000).unref();

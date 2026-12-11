@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "db:setup": "node scripts/apply-chat-schema.mjs",
+    "db:verify": "tsx scripts/verify-chat-storage.ts",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
