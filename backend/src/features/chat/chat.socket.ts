@@ -146,6 +146,7 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         msg.ciphertext = ciphertext;
         msg.iv = iv;
         msg.edited = true;
+        (msg as unknown as { editedAt?: string }).editedAt = new Date().toISOString();
         persistStore();
         io.to(roomId).emit("message:updated", msg);
       }

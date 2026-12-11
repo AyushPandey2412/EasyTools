@@ -87,6 +87,7 @@ interface ChatMessage {
   replyToId?: string;
   forwardedFrom?: string;
   edited?: boolean;
+  editedAt?: string;
   deletedForEveryone?: boolean;
   deletedForUserIds: string[];
   reactions: { emoji: string; userId: string }[];
@@ -1079,8 +1080,52 @@ export default function WhatsAppChatPage() {
                       p: 1.2,
                       borderRadius: 2,
                       position: "relative",
+                      "&:hover .hover-react-bar": { display: "flex" },
                     }}
                   >
+                    {/* Quick Hover Reaction Bar */}
+                    {!msg.deletedForEveryone && (
+                      <Box
+                        className="hover-react-bar"
+                        sx={{
+                          display: "none",
+                          position: "absolute",
+                          top: -28,
+                          [isMine ? "right" : "left"]: 0,
+                          bgcolor: "#202c33",
+                          border: "1px solid #2a3942",
+                          borderRadius: 5,
+                          px: 0.75,
+                          py: 0.25,
+                          gap: 0.25,
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                          zIndex: 10,
+                        }}
+                      >
+                        {["👍", "❤️", "😂", "😮", "😢", "🙏"].map((em) => (
+                          <Box
+                            key={em}
+                            component="span"
+                            onClick={() =>
+                              socketRef.current?.emit("message:react", {
+                                roomId: activeRoom.id,
+                                messageId: msg.id,
+                                emoji: em,
+                              })
+                            }
+                            sx={{
+                              cursor: "pointer",
+                              fontSize: "0.95rem",
+                              px: 0.35,
+                              borderRadius: 1,
+                              "&:hover": { bgcolor: "#2a3942", transform: "scale(1.2)" },
+                            }}
+                          >
+                            {em}
+                          </Box>
+                        ))}
+                      </Box>
+                    )}
                     <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
                       <Typography variant="caption" color="#53bdeb" fontWeight="bold">
                         {msg.senderName}
@@ -1131,6 +1176,13 @@ export default function WhatsAppChatPage() {
                                 startIcon={<DownloadIcon />}
                                 href={getMediaFullUrl(msg.media.url)}
                                 target="_blank"
+                                sx={{
+                                  color: "#e9edef",
+                                  borderColor: "rgba(255,255,255,0.25)",
+                                  bgcolor: "rgba(0,0,0,0.2)",
+                                  textTransform: "none",
+                                  "&:hover": { borderColor: "#00a884", bgcolor: "rgba(0,0,0,0.35)" },
+                                }}
                               >
                                 {msg.media.originalName}
                               </Button>
@@ -1171,7 +1223,7 @@ export default function WhatsAppChatPage() {
                         </Typography>
                       )}
                       <Typography variant="caption" color="#8696a0" sx={{ fontSize: "0.68rem" }}>
-                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(msg.editedAt || msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </Typography>
                       {isMine &&
                         (msg.readBy.length > 1 ? (
