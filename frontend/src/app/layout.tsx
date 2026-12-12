@@ -5,8 +5,18 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Easy Tools",
-  description: "Easy Tools Phase 1 Setup",
+  metadataBase: new URL("https://pager-chat.vercel.app"),
+  title: { default: "Pager | Guest Chat and Collaborative Code Space", template: "%s | Pager" },
+  description: "Chat as a guest, share room codes and files, and collaborate in Code Space from your browser.",
+  applicationName: "Pager",
+  openGraph: {
+    type: "website",
+    siteName: "Pager",
+    url: "/",
+    title: "Pager | Guest Chat and Collaborative Code Space",
+    description: "Guest rooms, file messages, and collaborative Code Space in your browser.",
+  },
+  twitter: { card: "summary_large_image", title: "Pager | Guest Chat and Collaborative Code Space" },
 };
 
 export default function RootLayout({

@@ -469,7 +469,7 @@ export default function CodeSpacePage() {
   }
 
   const sidebarContent = (
-    <Box sx={{ width: 290, height: "100%", display: "flex", flexDirection: "column", bgcolor: "#111b21", color: "#e9edef" }}>
+    <Box sx={{ width: { xs: "min(290px, 88vw)", md: 290 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "#111b21", color: "#e9edef" }}>
       <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#202c33" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <IconButton component={Link} href="/chat" size="small" color="inherit">
@@ -631,22 +631,22 @@ export default function CodeSpacePage() {
     (activeFile ? detectLanguage(activeFile.name, draftContent, activeFile.kind) : "plaintext");
 
   return (
-    <Box sx={{ height: "100vh", display: "flex", bgcolor: "#0b141a", color: "#e9edef", overflow: "hidden" }}>
+    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "#0b141a", color: "#e9edef", overflow: "hidden" }}>
       {/* Desktop Sidebar */}
       {!sidebarCollapsed && (
         <Box sx={{ display: { xs: "none", md: "block" }, borderRight: "1px solid #222e35" }}>{sidebarContent}</Box>
       )}
 
       {/* Mobile Drawer */}
-      <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)} sx={{ display: { md: "none" } }}>
+      <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)} sx={{ display: { md: "none" }, "& .MuiDrawer-paper": { width: "min(290px, 88vw)" } }}>
         {sidebarContent}
       </Drawer>
 
       {/* Main Editor / Viewer Area */}
-      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
         {/* Top Bar */}
-        <Box sx={{ p: 1, bgcolor: "#202c33", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ p: { xs: 0.75, md: 1 }, bgcolor: "#202c33", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
             <IconButton sx={{ display: { md: "none" }, color: "inherit" }} onClick={() => setMobileDrawerOpen(true)}>
               <MenuIcon />
             </IconButton>
@@ -657,7 +657,7 @@ export default function CodeSpacePage() {
             </Tooltip>
             {activeFile ? (
               <>
-                <Typography variant="subtitle1" fontFamily="monospace" fontWeight="bold">
+                <Typography variant="subtitle1" fontFamily="monospace" fontWeight="bold" noWrap sx={{ maxWidth: { xs: "55vw", md: "none" } }}>
                   {activeFile.name}
                 </Typography>
                 {dirty && <Chip size="small" label="Unsaved changes" color="warning" sx={{ height: 20 }} />}
@@ -671,7 +671,7 @@ export default function CodeSpacePage() {
           </Box>
 
           {activeFile && (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, width: { xs: "100%", md: "auto" }, overflowX: { xs: "auto", md: "visible" }, flexWrap: "nowrap", pb: { xs: 0.5, md: 0 }, "& > *": { flexShrink: 0 } }}>
               <Select
                 size="small"
                 value={activeFile.kind || "code"}

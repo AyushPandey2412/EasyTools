@@ -181,6 +181,7 @@ export default function WhatsAppChatPage() {
 
   // Search & Dialogs
   const [chatSearch, setChatSearch] = useState("");
+  const [roomFilter, setRoomFilter] = useState<"all" | "unread" | "groups">("all");
   const [msgSearchOpen, setMsgSearchOpen] = useState(false);
   const [msgSearchTab, setMsgSearchTab] = useState<"all" | "messages" | "files" | "code">("all");
   const [msgSearch, setMsgSearch] = useState("");
@@ -705,7 +706,12 @@ export default function WhatsAppChatPage() {
     }
   };
 
-  const filteredRooms = rooms.filter((r) => r.name.toLowerCase().includes(chatSearch.toLowerCase()));
+  const filteredRooms = rooms.filter((room) => {
+    if (!room.name.toLowerCase().includes(chatSearch.toLowerCase())) return false;
+    if (roomFilter === "unread") return Boolean(room.unreadCount);
+    if (roomFilter === "groups") return room.type === "group" || room.type === "guest_room";
+    return true;
+  });
   const visibleMessages = msgSearch.trim()
     ? messages.filter((m) => m.decryptedText?.toLowerCase().includes(msgSearch.toLowerCase()))
     : messages;
@@ -732,11 +738,12 @@ export default function WhatsAppChatPage() {
   // Render WhatsApp Web 2-Pane Layout
   // ==========================================================================
   return (
-    <Box sx={{ height: "100dvh", display: "flex", bgcolor: "#111b21", color: "#e9edef", overflow: "hidden" }}>
+    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "#111b21", color: "#e9edef", overflow: "hidden" }}>
       {/* LEFT PANE: Chat List */}
       <Box
         sx={{
           width: { xs: activeRoomId ? 0 : "100%", md: 360 },
+          minWidth: 0,
           display: { xs: activeRoomId ? "none" : "flex", md: "flex" },
           flexDirection: "column",
           borderRight: "1px solid #222e35",
@@ -787,7 +794,7 @@ export default function WhatsAppChatPage() {
 
         {/* Enable Notifications Banner */}
         {notifPermission === "default" && (
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "#182229", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "#182229", display: { xs: "none", md: "flex" }, alignItems: "center", justifyContent: "space-between" }}>
             <Typography variant="caption" color="#53bdeb">
               Turn on desktop notifications?
             </Typography>
@@ -826,6 +833,29 @@ export default function WhatsAppChatPage() {
           />
         </Box>
 
+        <Box role="group" aria-label="Filter chats" sx={{ display: "flex", gap: 1, px: 1.25, pb: 1.25, overflowX: "auto" }}>
+          {(["all", "unread", "groups"] as const).map((filter) => (
+            <Button
+              key={filter}
+              size="small"
+              aria-pressed={roomFilter === filter}
+              onClick={() => setRoomFilter(filter)}
+              sx={{
+                flexShrink: 0,
+                minWidth: 0,
+                px: 1.5,
+                borderRadius: 5,
+                textTransform: "capitalize",
+                bgcolor: roomFilter === filter ? "#0b5c4b" : "#202c33",
+                color: roomFilter === filter ? "#d9f8e9" : "#b9c7ca",
+                "&:hover": { bgcolor: roomFilter === filter ? "#08745d" : "#2a3942" },
+              }}
+            >
+              {filter}
+            </Button>
+          ))}
+        </Box>
+
         {/* Phone Search Results */}
         {phoneSearchResults.length > 0 && (
           <List dense sx={{ bgcolor: "#182229" }}>
@@ -857,7 +887,7 @@ export default function WhatsAppChatPage() {
         )}
 
         {/* Chat List */}
-        <List sx={{ flex: 1, overflowY: "auto" }}>
+        <List sx={{ flex: 1, minHeight: 0, overflowY: "auto", pb: 9 }}>
           {filteredRooms.map((room) => {
             const isPinned = room.pinnedBy.includes(me.id);
             return (
@@ -896,6 +926,11 @@ export default function WhatsAppChatPage() {
               </ListItemButton>
             );
           })}
+          {filteredRooms.length === 0 && (
+            <Typography variant="body2" sx={{ p: 3, textAlign: "center", color: "#8696a0" }}>
+              {rooms.length === 0 ? "No chats yet. Create or join a room to start." : "No chats match this filter."}
+            </Typography>
+          )}
         </List>
 
         {/* WhatsApp-style Floating Action Button */}
@@ -927,6 +962,7 @@ export default function WhatsAppChatPage() {
         sx={{
           flex: 1,
           minWidth: 0,
+          minHeight: 0,
           width: "100%",
           overflow: "hidden",
           display: { xs: activeRoomId ? "flex" : "none", md: "flex" },
@@ -965,41 +1001,43 @@ export default function WhatsAppChatPage() {
         ) : (
           <>
             {/* Chat Header */}
-            <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#202c33" }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                <IconButton sx={{ display: { md: "none" }, color: "inherit" }} onClick={() => setActiveRoomId(null)}>
+            <Box sx={{ p: { xs: 1, md: 1.5 }, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5, bgcolor: "#202c33" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.75, md: 1.5 }, minWidth: 0, flex: 1 }}>
+                <IconButton aria-label="Back to chats" sx={{ display: { md: "none" }, color: "inherit", flexShrink: 0 }} onClick={() => setActiveRoomId(null)}>
                   <ArrowBackIcon />
                 </IconButton>
-                <Avatar sx={{ bgcolor: "#00a884" }}>{activeRoom.name[0]?.toUpperCase()}</Avatar>
+                <Avatar sx={{ bgcolor: "#00a884", width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, flexShrink: 0 }}>{activeRoom.name[0]?.toUpperCase()}</Avatar>
                 <Box
-                  sx={{ cursor: "pointer" }}
+                  sx={{ cursor: "pointer", minWidth: 0 }}
                   onClick={() => {
                     setRenameRoomName(activeRoom?.name || "");
                     setRoomInfoOpen(true);
                   }}
                 >
-                  <Typography variant="subtitle1" fontWeight="bold">
+                  <Typography variant="subtitle1" fontWeight="bold" noWrap>
                     {activeRoom.name}
                   </Typography>
-                  <Typography variant="caption" color="#8696a0">
+                  <Typography variant="caption" color="#8696a0" noWrap sx={{ display: "block" }}>
                     {typingUsers[activeRoom.id] ||
                       `${activeRoom.members?.length || activeRoom.memberIds.length} participants • Timer: ${activeRoom.disappearingTimer}`}
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
                 {activeRoom.code && (
                   <Tooltip title="Copy room code">
-                    <IconButton color="inherit" onClick={copyShareLink}>
+                    <IconButton aria-label="Copy room code" color="inherit" sx={{ display: { xs: "none", sm: "inline-flex" } }} onClick={copyShareLink}>
                       <ContentCopyIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 )}
-                <IconButton color="inherit" onClick={() => setMsgSearchOpen((p) => !p)}>
+                <IconButton aria-label="Search conversation" color="inherit" onClick={() => setMsgSearchOpen((p) => !p)}>
                   <SearchIcon />
                 </IconButton>
                 <IconButton
                   color="inherit"
+                  aria-label={activeRoom.pinnedBy.includes(me.id) ? "Unpin chat" : "Pin chat"}
+                  sx={{ display: { xs: "none", sm: "inline-flex" } }}
                   onClick={async () => {
                     try {
                       await chatFetch(`/rooms/${activeRoom.id}`, { method: "PUT", body: JSON.stringify({ togglePin: true }) }, token);
@@ -1011,7 +1049,7 @@ export default function WhatsAppChatPage() {
                 >
                   <PushPinIcon color={activeRoom.pinnedBy.includes(me.id) ? "success" : "inherit"} />
                 </IconButton>
-                <IconButton color="inherit" onClick={(e) => setChatHeaderMenuAnchor(e.currentTarget)}>
+                <IconButton aria-label="Conversation options" color="inherit" onClick={(e) => setChatHeaderMenuAnchor(e.currentTarget)}>
                   <MoreVertIcon />
                 </IconButton>
                 <Menu
@@ -1029,6 +1067,28 @@ export default function WhatsAppChatPage() {
                     },
                   }}
                 >
+                  {activeRoom.code && (
+                    <MenuItem onClick={() => { setChatHeaderMenuAnchor(null); copyShareLink(); }}>Copy room code</MenuItem>
+                  )}
+                  <MenuItem onClick={async () => {
+                    setChatHeaderMenuAnchor(null);
+                    try {
+                      await chatFetch(`/rooms/${activeRoom.id}`, { method: "PUT", body: JSON.stringify({ togglePin: true }) }, token);
+                      refreshRooms();
+                    } catch (err) {
+                      setToast(err instanceof Error ? err.message : "You can pin up to 3 chats");
+                    }
+                  }}>
+                    {activeRoom.pinnedBy.includes(me.id) ? "Unpin chat" : "Pin chat"}
+                  </MenuItem>
+                  <MenuItem onClick={() => {
+                    setChatHeaderMenuAnchor(null);
+                    setCodeFilename("snippet.ts");
+                    setCodeLanguage("typescript");
+                    setCodeLangOverride(false);
+                    setCodeContent("");
+                    setCodeModalOpen(true);
+                  }}>Send code message</MenuItem>
                   <MenuItem
                     onClick={() => {
                       setChatHeaderMenuAnchor(null);
@@ -1290,7 +1350,7 @@ export default function WhatsAppChatPage() {
             )}
 
             {/* Messages Area */}
-            <Box sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", p: { xs: 1.25, md: 2 }, display: "flex", flexDirection: "column", gap: 1 }}>
+            <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", p: { xs: 1, md: 2 }, display: "flex", flexDirection: "column", gap: 1 }}>
               {visibleMessages.map((msg) => {
                 const isMine = msg.senderId === me.id;
                 const replyMsg = msg.replyToId ? messages.find((m) => m.id === msg.replyToId) : null;
@@ -1300,7 +1360,7 @@ export default function WhatsAppChatPage() {
                     id={`msg-${msg.id}`}
                     sx={{
                       alignSelf: isMine ? "flex-end" : "flex-start",
-                      maxWidth: { xs: "88%", md: "72%" },
+                      maxWidth: { xs: "92%", md: "72%" },
                       bgcolor: isMine ? "#005c4b" : "#202c33",
                       p: 1.2,
                       borderRadius: 2,
@@ -1596,11 +1656,11 @@ export default function WhatsAppChatPage() {
             )}
 
             {/* Composer */}
-            <Box sx={{ p: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#202c33" }}>
-              <IconButton color="inherit" onClick={(e) => { setReactTargetMsg(null); setEmojiAnchor(e.currentTarget); }}>
+            <Box sx={{ px: { xs: 0.75, md: 1.5 }, pt: { xs: 0.75, md: 1.5 }, pb: { xs: "calc(8px + env(safe-area-inset-bottom))", md: 1.5 }, display: "flex", alignItems: "center", gap: { xs: 0.25, md: 1 }, bgcolor: "#202c33" }}>
+              <IconButton aria-label="Emoji" color="inherit" sx={{ minWidth: 44, minHeight: 44 }} onClick={(e) => { setReactTargetMsg(null); setEmojiAnchor(e.currentTarget); }}>
                 <EmojiEmotionsIcon />
               </IconButton>
-              <IconButton component="label" color="inherit">
+              <IconButton component="label" aria-label="Attach file" color="inherit" sx={{ minWidth: 44, minHeight: 44 }}>
                 <AttachFileIcon />
                 <input
                   type="file"
@@ -1620,6 +1680,8 @@ export default function WhatsAppChatPage() {
               <Tooltip title="Send Code Message">
                 <IconButton
                   color="inherit"
+                  aria-label="Send code message"
+                  sx={{ display: { xs: "none", sm: "inline-flex" } }}
                   onClick={() => {
                     setCodeFilename("snippet.ts");
                     setCodeLanguage("typescript");
@@ -1631,7 +1693,7 @@ export default function WhatsAppChatPage() {
                   <CodeIcon />
                 </IconButton>
               </Tooltip>
-              <Box sx={{ position: "relative", flex: 1 }}>
+              <Box sx={{ position: "relative", flex: 1, minWidth: 0 }}>
                 {(() => {
                   const mMatch = textInput.match(/(?:^|\s)@([A-Za-z0-9_]*)$/);
                   if (!mMatch || !activeRoom?.members?.length) return null;
@@ -1698,11 +1760,11 @@ export default function WhatsAppChatPage() {
                 />
               </Box>
               {!textInput.trim() && !pendingFile ? (
-                <IconButton size="small" color={recording ? "error" : "inherit"} onClick={toggleVoiceRecording}>
+                <IconButton aria-label={recording ? "Stop recording" : "Record voice message"} sx={{ minWidth: 44, minHeight: 44 }} color={recording ? "error" : "inherit"} onClick={toggleVoiceRecording}>
                   {recording ? <StopIcon /> : <MicIcon />}
                 </IconButton>
               ) : (
-                <IconButton size="small" sx={{ color: "#00a884" }} onClick={handleSendMessage}>
+                <IconButton aria-label="Send message" sx={{ color: "#00a884", minWidth: 44, minHeight: 44 }} onClick={handleSendMessage}>
                   <SendIcon />
                 </IconButton>
               )}
