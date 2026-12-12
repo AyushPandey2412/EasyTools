@@ -57,7 +57,7 @@ export default function Home() {
         <div className={styles.sectionHead}><p className={styles.eyebrow}>BUILT FOR THE WAY YOU WORK</p><h2 id="features-heading">Move from a message to a shared file.</h2></div>
         <div className={styles.featureGrid}>{features.map((feature, index) => <article className={styles.feature} key={feature.title}><span className={styles.featureNumber}>0{index + 1}</span><h3>{feature.title}</h3><p>{feature.description}</p></article>)}</div>
       </section>
-      <footer className={styles.footer}><span>Pager.</span><p>Chat and Code Space for the web.</p><Link href="/calculators/age">Age calculator</Link></footer>
+      <footer className={styles.footer}><span>Pager.</span><p>Chat and Code Space for the web.</p></footer>
     </main>
   );
 }
