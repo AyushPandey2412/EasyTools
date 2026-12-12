@@ -1,2 +1,12 @@
 @layer theme, base, mui, components, utilities;
 @import "tailwindcss";
+
+:root {
+  --pager-bg: #10191c;
+  --pager-surface: #1c292d;
+  --pager-surface-raised: #172428;
+  --pager-text: #eaf5f1;
+  --pager-muted: #b4c2bf;
+  --pager-accent: #55d3b0;
+  --pager-border: #34474a;
+}

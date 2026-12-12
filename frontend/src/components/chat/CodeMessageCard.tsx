@@ -36,7 +36,7 @@ export function CodeMessageCard({ filename, language, content }: CodeMessageCard
   return (
     <Box
       sx={{
-        bgcolor: "#0d1117",
+        bgcolor: "var(--pager-bg)",
         border: "1px solid #30363d",
         borderRadius: 1.5,
         overflow: "hidden",
@@ -59,7 +59,7 @@ export function CodeMessageCard({ filename, language, content }: CodeMessageCard
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          <Typography variant="caption" fontFamily="monospace" color="#e6edf3" noWrap>
+          <Typography variant="caption" fontFamily="var(--font-code), monospace" color="var(--pager-text)" noWrap>
             {filename}
           </Typography>
           <Chip
@@ -87,10 +87,10 @@ export function CodeMessageCard({ filename, language, content }: CodeMessageCard
         sx={{
           p: 1,
           overflowX: "auto",
-          fontFamily: "monospace",
+          fontFamily: "var(--font-code), monospace",
           fontSize: "0.78rem",
           lineHeight: 1.5,
-          color: "#e6edf3",
+          color: "var(--pager-text)",
         }}
       >
         {visibleLines.map((line, idx) => (
@@ -99,7 +99,7 @@ export function CodeMessageCard({ filename, language, content }: CodeMessageCard
               component="span"
               sx={{
                 userSelect: "none",
-                color: "#6e7681",
+                color: "var(--pager-muted)",
                 minWidth: 32,
                 pr: 1.5,
                 textAlign: "right",

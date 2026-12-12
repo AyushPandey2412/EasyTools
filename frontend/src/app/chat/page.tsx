@@ -57,6 +57,7 @@ import { chatFetch, getMediaFullUrl } from "@/features/chat/api";
 import { decryptText, deriveKeyFromCode, encryptText, generateRoomKeyString } from "@/features/chat/crypto";
 import { CodeMessageCard } from "@/components/chat/CodeMessageCard";
 import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
+import { PagerLogo } from "@/components/chat/PagerLogo";
 import { detectLanguage, SUPPORTED_LANGUAGES } from "@/features/chat/codeUtils";
 
 interface ChatUser {
@@ -286,7 +287,7 @@ export default function WhatsAppChatPage() {
             localStorage.removeItem("easytools_chat_token");
             setToken(null);
           } else {
-            setToast("Cannot reach chat server — retrying...");
+            setToast("Cannot reach chat server. Retrying...");
           }
         })
         .finally(() => setAuthChecking(false));
@@ -356,7 +357,7 @@ export default function WhatsAppChatPage() {
       );
       setRooms(enriched);
     } catch {
-      setToast("Cannot reach chat server — check if backend is running");
+      setToast("Cannot reach chat server. Check if the backend is running.");
     }
   };
 
@@ -738,7 +739,7 @@ export default function WhatsAppChatPage() {
   // Render WhatsApp Web 2-Pane Layout
   // ==========================================================================
   return (
-    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "#111b21", color: "#e9edef", overflow: "hidden" }}>
+    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", overflow: "hidden" }}>
       {/* LEFT PANE: Chat List */}
       <Box
         sx={{
@@ -746,39 +747,21 @@ export default function WhatsAppChatPage() {
           minWidth: 0,
           display: { xs: activeRoomId ? "none" : "flex", md: "flex" },
           flexDirection: "column",
-          borderRight: "1px solid #222e35",
-          bgcolor: "#111b21",
+          borderRight: "1px solid var(--pager-border)",
+          bgcolor: "var(--pager-surface-raised)",
           overflow: "hidden",
           position: "relative",
         }}
       >
         {/* User Header */}
-        <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, bgcolor: "#202c33" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: "12px 12px 12px 4px",
-                background: "linear-gradient(135deg, #00a884 0%, #06cf9c 100%)",
-                boxShadow: "0 4px 12px rgba(0, 168, 132, 0.35)",
-                color: "#0b141a",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="4" stroke="#0b141a" strokeWidth="2.3" />
-                <path d="M7 10h6M7 14h4" stroke="#0b141a" strokeWidth="2.3" strokeLinecap="round" />
-                <circle cx="17" cy="12" r="2" fill="#0b141a" />
-              </svg>
-            </Box>
-            <Typography variant="h6" fontWeight={800} sx={{ letterSpacing: -0.5, color: "#e9edef" }}>
-              Pager<span style={{ color: "#00a884" }}>.</span>
-            </Typography>
-          </Box>
-
+        <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, bgcolor: "var(--pager-surface)" }}>
+          <PagerLogo variant="mark" height={28} priority />
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Tooltip title="Code Space">
+            <IconButton component={Link} href="/chat/code" aria-label="Open Code Space" sx={{ color: "var(--pager-accent)", width: 40, height: 40 }}>
+              <CodeIcon />
+            </IconButton>
+          </Tooltip>
           <Tooltip title={`${me.name} • Menu`}>
             <IconButton
               size="small"
@@ -790,12 +773,13 @@ export default function WhatsAppChatPage() {
               </Avatar>
             </IconButton>
           </Tooltip>
+          </Box>
         </Box>
 
         {/* Enable Notifications Banner */}
         {notifPermission === "default" && (
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "#182229", display: { xs: "none", md: "flex" }, alignItems: "center", justifyContent: "space-between" }}>
-            <Typography variant="caption" color="#53bdeb">
+          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "var(--pager-surface)", display: { xs: "none", md: "flex" }, alignItems: "center", justifyContent: "space-between" }}>
+            <Typography variant="caption" color="var(--pager-accent)">
               Turn on desktop notifications?
             </Typography>
             <Button
@@ -805,7 +789,7 @@ export default function WhatsAppChatPage() {
                   Notification.requestPermission().then((p) => setNotifPermission(p)).catch(() => {});
                 }
               }}
-              sx={{ color: "#00a884", textTransform: "none", fontWeight: 700, minWidth: 0 }}
+              sx={{ color: "var(--pager-accent)", textTransform: "none", fontWeight: 700, minWidth: 0 }}
             >
               Allow
             </Button>
@@ -817,7 +801,7 @@ export default function WhatsAppChatPage() {
           <TextField
             size="small"
             fullWidth
-            placeholder="Search chats or phone number..."
+            placeholder="Search chats"
             value={chatSearch}
             onChange={async (e) => {
               const v = e.target.value;
@@ -829,7 +813,7 @@ export default function WhatsAppChatPage() {
                 setPhoneSearchResults([]);
               }
             }}
-            sx={{ bgcolor: "#202c33", borderRadius: 2, input: { color: "#e9edef" } }}
+            sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, input: { color: "var(--pager-text)" } }}
           />
         </Box>
 
@@ -846,9 +830,9 @@ export default function WhatsAppChatPage() {
                 px: 1.5,
                 borderRadius: 5,
                 textTransform: "capitalize",
-                bgcolor: roomFilter === filter ? "#0b5c4b" : "#202c33",
+                bgcolor: roomFilter === filter ? "#0b5c4b" : "var(--pager-surface)",
                 color: roomFilter === filter ? "#d9f8e9" : "#b9c7ca",
-                "&:hover": { bgcolor: roomFilter === filter ? "#08745d" : "#2a3942" },
+                "&:hover": { bgcolor: roomFilter === filter ? "#08745d" : "var(--pager-border)" },
               }}
             >
               {filter}
@@ -858,7 +842,7 @@ export default function WhatsAppChatPage() {
 
         {/* Phone Search Results */}
         {phoneSearchResults.length > 0 && (
-          <List dense sx={{ bgcolor: "#182229" }}>
+          <List dense sx={{ bgcolor: "var(--pager-surface)" }}>
             {phoneSearchResults.map((u) => (
               <ListItemButton
                 key={u.id}
@@ -877,7 +861,7 @@ export default function WhatsAppChatPage() {
                 <Avatar sx={{ mr: 1.5, width: 32, height: 32 }}>{u.name[0]}</Avatar>
                 <Box>
                   <Typography variant="body2">{u.name}</Typography>
-                  <Typography variant="caption" color="#8696a0">
+                  <Typography variant="caption" color="var(--pager-muted)">
                     Start chat with {u.phone}
                   </Typography>
                 </Box>
@@ -895,22 +879,22 @@ export default function WhatsAppChatPage() {
                 key={room.id}
                 selected={room.id === activeRoomId}
                 onClick={() => setActiveRoomId(room.id)}
-                sx={{ "&.Mui-selected": { bgcolor: "#2a3942" }, borderBottom: "1px solid #222e35" }}
+                sx={{ "&.Mui-selected": { bgcolor: "var(--pager-border)" }, borderBottom: "1px solid var(--pager-border)" }}
               >
-                <Avatar sx={{ mr: 1.5, bgcolor: "#00a884" }}>{room.name[0]?.toUpperCase()}</Avatar>
+                <Avatar sx={{ mr: 1.5, bgcolor: "var(--pager-accent)" }}>{room.name[0]?.toUpperCase()}</Avatar>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <Typography variant="subtitle2" noWrap>
                       {room.name}
                     </Typography>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                      {isPinned && <PushPinIcon sx={{ fontSize: 14, color: "#8696a0" }} />}
+                      {isPinned && <PushPinIcon sx={{ fontSize: 14, color: "var(--pager-muted)" }} />}
                       {!!room.unreadCount && room.id !== activeRoomId && (
                         <Badge badgeContent={room.unreadCount} color="success" sx={{ mr: 1 }} />
                       )}
                     </Box>
                   </Box>
-                  <Typography variant="caption" color="#8696a0" noWrap sx={{ display: "block" }}>
+                  <Typography variant="caption" color="var(--pager-muted)" noWrap sx={{ display: "block" }}>
                     {typingUsers[room.id] ||
                       (room.lastMessage
                         ? `${room.lastMessage.senderName}: ${
@@ -927,7 +911,7 @@ export default function WhatsAppChatPage() {
             );
           })}
           {filteredRooms.length === 0 && (
-            <Typography variant="body2" sx={{ p: 3, textAlign: "center", color: "#8696a0" }}>
+            <Typography variant="body2" sx={{ p: 3, textAlign: "center", color: "var(--pager-muted)" }}>
               {rooms.length === 0 ? "No chats yet. Create or join a room to start." : "No chats match this filter."}
             </Typography>
           )}
@@ -946,10 +930,10 @@ export default function WhatsAppChatPage() {
               right: 20,
               width: 52,
               height: 52,
-              bgcolor: "#00a884",
-              color: "#111b21",
-              boxShadow: "0 6px 16px rgba(0, 168, 132, 0.4)",
-              "&:hover": { bgcolor: "#06cf9c" },
+              bgcolor: "var(--pager-accent)",
+              color: "var(--pager-surface-raised)",
+              boxShadow: "0 6px 16px rgba(0, 0, 0, 0.2)",
+              "&:hover": { bgcolor: "#78e3c5" },
             }}
           >
             <AddIcon />
@@ -967,46 +951,32 @@ export default function WhatsAppChatPage() {
           overflow: "hidden",
           display: { xs: activeRoomId ? "flex" : "none", md: "flex" },
           flexDirection: "column",
-          bgcolor: "#0b141a",
+          bgcolor: "var(--pager-bg)",
         }}
       >
         {!activeRoom ? (
           <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 4 }}>
-            <Box
-              sx={{
-                width: 64,
-                height: 64,
-                borderRadius: 3,
-                bgcolor: "#00a884",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                mb: 2,
-                boxShadow: "0 8px 24px rgba(0, 168, 132, 0.25)",
-              }}
-            >
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="4" stroke="#111b21" strokeWidth="2.2" />
-                <path d="M7 10h6M7 14h4" stroke="#111b21" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx="17" cy="12" r="2" fill="#111b21" />
-              </svg>
-            </Box>
+            <Box sx={{ mb: 2 }}><PagerLogo variant="mark" height={32} /></Box>
             <Typography variant="h5" fontWeight="bold" gutterBottom>
               Pager
             </Typography>
-            <Typography variant="body2" color="#8696a0" textAlign="center" maxWidth={420}>
-              Select a chat, search a registered phone number, or create/join an encrypted room.
+            <Typography variant="body2" color="var(--pager-muted)" textAlign="center" maxWidth={420}>
+              Select a chat, or create or join a room to start talking.
             </Typography>
+            <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 1.5, mt: 2 }}>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setRoomModalTab("create"); setCreateRoomOpen(true); }} sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", textTransform: "none", "&:hover": { bgcolor: "#78e3c5" } }}>Create room</Button>
+              <Button variant="outlined" onClick={() => { setRoomModalTab("join"); setCreateRoomOpen(true); }} sx={{ borderColor: "var(--pager-border)", color: "var(--pager-text)", textTransform: "none" }}>Join room</Button>
+            </Box>
           </Box>
         ) : (
           <>
             {/* Chat Header */}
-            <Box sx={{ p: { xs: 1, md: 1.5 }, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5, bgcolor: "#202c33" }}>
+            <Box sx={{ p: { xs: 1, md: 1.5 }, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 0.5, bgcolor: "var(--pager-surface)" }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.75, md: 1.5 }, minWidth: 0, flex: 1 }}>
                 <IconButton aria-label="Back to chats" sx={{ display: { md: "none" }, color: "inherit", flexShrink: 0 }} onClick={() => setActiveRoomId(null)}>
                   <ArrowBackIcon />
                 </IconButton>
-                <Avatar sx={{ bgcolor: "#00a884", width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, flexShrink: 0 }}>{activeRoom.name[0]?.toUpperCase()}</Avatar>
+                <Avatar sx={{ bgcolor: "var(--pager-accent)", width: { xs: 36, md: 40 }, height: { xs: 36, md: 40 }, flexShrink: 0 }}>{activeRoom.name[0]?.toUpperCase()}</Avatar>
                 <Box
                   sx={{ cursor: "pointer", minWidth: 0 }}
                   onClick={() => {
@@ -1017,13 +987,18 @@ export default function WhatsAppChatPage() {
                   <Typography variant="subtitle1" fontWeight="bold" noWrap>
                     {activeRoom.name}
                   </Typography>
-                  <Typography variant="caption" color="#8696a0" noWrap sx={{ display: "block" }}>
+                  <Typography variant="caption" color="var(--pager-muted)" noWrap sx={{ display: "block" }}>
                     {typingUsers[activeRoom.id] ||
                       `${activeRoom.members?.length || activeRoom.memberIds.length} participants • Timer: ${activeRoom.disappearingTimer}`}
                   </Typography>
                 </Box>
               </Box>
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+                <Tooltip title="Open Code Space">
+                  <IconButton component={Link} href="/chat/code" aria-label="Open Code Space" color="inherit" sx={{ display: { xs: "none", sm: "inline-flex" }, minWidth: 40, minHeight: 40 }}>
+                    <CodeIcon />
+                  </IconButton>
+                </Tooltip>
                 {activeRoom.code && (
                   <Tooltip title="Copy room code">
                     <IconButton aria-label="Copy room code" color="inherit" sx={{ display: { xs: "none", sm: "inline-flex" } }} onClick={copyShareLink}>
@@ -1058,15 +1033,16 @@ export default function WhatsAppChatPage() {
                   onClose={() => setChatHeaderMenuAnchor(null)}
                   PaperProps={{
                     sx: {
-                      bgcolor: "#233138",
-                      color: "#e9edef",
-                      border: "1px solid #2a3942",
+                      bgcolor: "var(--pager-surface)",
+                      color: "var(--pager-text)",
+                      border: "1px solid var(--pager-border)",
                       borderRadius: 2,
                       minWidth: 180,
-                      "& .MuiMenuItem-root:hover": { bgcolor: "#182229" },
+                      "& .MuiMenuItem-root:hover": { bgcolor: "var(--pager-surface)" },
                     },
                   }}
                 >
+                  <MenuItem sx={{ display: { xs: "flex", sm: "none" } }} component={Link} href="/chat/code" onClick={() => setChatHeaderMenuAnchor(null)}>Open Code Space</MenuItem>
                   {activeRoom.code && (
                     <MenuItem onClick={() => { setChatHeaderMenuAnchor(null); copyShareLink(); }}>Copy room code</MenuItem>
                   )}
@@ -1136,10 +1112,10 @@ export default function WhatsAppChatPage() {
             </Box>
 
             {msgSearchOpen && (
-              <Box sx={{ bgcolor: "#111b21", borderBottom: "1px solid #222e35", p: 1.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
+              <Box sx={{ bgcolor: "var(--pager-surface-raised)", borderBottom: "1px solid var(--pager-border)", p: 1.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
                 <Box sx={{ maxWidth: 560, width: "100%", display: "flex", flexDirection: "column", gap: 1.25 }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, bgcolor: "#202c33", px: 1.5, py: 0.5, borderRadius: 2, border: "1px solid #2a3942" }}>
-                  <SearchIcon sx={{ color: "#8696a0", fontSize: 20 }} />
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, bgcolor: "var(--pager-surface)", px: 1.5, py: 0.5, borderRadius: 2, border: "1px solid var(--pager-border)" }}>
+                  <SearchIcon sx={{ color: "var(--pager-muted)", fontSize: 20 }} />
                   <input
                     autoFocus
                     value={msgSearch}
@@ -1150,7 +1126,7 @@ export default function WhatsAppChatPage() {
                       background: "transparent",
                       border: "none",
                       outline: "none",
-                      color: "#e9edef",
+                      color: "var(--pager-text)",
                       fontSize: "0.9rem",
                       padding: "6px 0",
                     }}
@@ -1161,7 +1137,7 @@ export default function WhatsAppChatPage() {
                       setMsgSearch("");
                       setMsgSearchOpen(false);
                     }}
-                    sx={{ color: "#8696a0" }}
+                    sx={{ color: "var(--pager-muted)" }}
                   >
                     <CloseIcon fontSize="small" />
                   </IconButton>
@@ -1181,11 +1157,11 @@ export default function WhatsAppChatPage() {
                         textTransform: "capitalize",
                         fontSize: "0.78rem",
                         fontWeight: msgSearchTab === tab ? 700 : 500,
-                        bgcolor: msgSearchTab === tab ? "#00a884" : "#202c33",
-                        color: msgSearchTab === tab ? "#111b21" : "#e9edef",
+                        bgcolor: msgSearchTab === tab ? "var(--pager-accent)" : "var(--pager-surface)",
+                        color: msgSearchTab === tab ? "var(--pager-surface-raised)" : "var(--pager-text)",
                         border: "1px solid",
-                        borderColor: msgSearchTab === tab ? "#00a884" : "#2a3942",
-                        "&:hover": { bgcolor: msgSearchTab === tab ? "#06cf9c" : "#2a3942" },
+                        borderColor: msgSearchTab === tab ? "var(--pager-accent)" : "var(--pager-border)",
+                        "&:hover": { bgcolor: msgSearchTab === tab ? "#78e3c5" : "var(--pager-border)" },
                       }}
                     >
                       {tab}
@@ -1201,7 +1177,7 @@ export default function WhatsAppChatPage() {
                     return (
                       <>
                         {text.slice(0, idx)}
-                        <Box component="span" sx={{ bgcolor: "#d99b26", color: "#111b21", px: 0.4, borderRadius: 0.5, fontWeight: 700 }}>
+                        <Box component="span" sx={{ bgcolor: "#d99b26", color: "var(--pager-surface-raised)", px: 0.4, borderRadius: 0.5, fontWeight: 700 }}>
                           {text.slice(idx, idx + q.length)}
                         </Box>
                         {text.slice(idx + q.length)}
@@ -1233,7 +1209,7 @@ export default function WhatsAppChatPage() {
                     <Box sx={{ maxHeight: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, pr: 0.5 }}>
                       {showMsgs && matchedMsgs.length > 0 && (
                         <>
-                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5 }}>
+                          <Typography variant="caption" fontWeight={700} color="var(--pager-muted)" sx={{ px: 0.5 }}>
                             Messages ({matchedMsgs.length})
                           </Typography>
                           {matchedMsgs.slice(0, 8).map((m) => (
@@ -1243,21 +1219,21 @@ export default function WhatsAppChatPage() {
                               sx={{
                                 p: 1.25,
                                 borderRadius: 2,
-                                bgcolor: "#202c33",
-                                border: "1px solid #2a3942",
+                                bgcolor: "var(--pager-surface)",
+                                border: "1px solid var(--pager-border)",
                                 cursor: "pointer",
-                                "&:hover": { bgcolor: "#2a3942" },
+                                "&:hover": { bgcolor: "var(--pager-border)" },
                               }}
                             >
                               <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.25 }}>
-                                <Typography variant="caption" fontWeight={700} color="#00a884">
+                                <Typography variant="caption" fontWeight={700} color="var(--pager-accent)">
                                   {m.senderName}
                                 </Typography>
-                                <Typography variant="caption" color="#8696a0">
+                                <Typography variant="caption" color="var(--pager-muted)">
                                   {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                                 </Typography>
                               </Box>
-                              <Typography variant="body2" color="#e9edef" noWrap>
+                              <Typography variant="body2" color="var(--pager-text)" noWrap>
                                 {renderHighlight(m.decryptedText || "")}
                               </Typography>
                             </Box>
@@ -1267,7 +1243,7 @@ export default function WhatsAppChatPage() {
 
                       {showFiles && matchedFiles.length > 0 && (
                         <>
-                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5, mt: 0.5 }}>
+                          <Typography variant="caption" fontWeight={700} color="var(--pager-muted)" sx={{ px: 0.5, mt: 0.5 }}>
                             Files ({matchedFiles.length})
                           </Typography>
                           {matchedFiles.slice(0, 6).map((m) => (
@@ -1277,21 +1253,21 @@ export default function WhatsAppChatPage() {
                               sx={{
                                 p: 1.25,
                                 borderRadius: 2,
-                                bgcolor: "#202c33",
-                                border: "1px solid #2a3942",
+                                bgcolor: "var(--pager-surface)",
+                                border: "1px solid var(--pager-border)",
                                 cursor: "pointer",
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 1.25,
-                                "&:hover": { bgcolor: "#2a3942" },
+                                "&:hover": { bgcolor: "var(--pager-border)" },
                               }}
                             >
-                              <AttachFileIcon sx={{ color: "#00a884", fontSize: 18 }} />
+                              <AttachFileIcon sx={{ color: "var(--pager-accent)", fontSize: 18 }} />
                               <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography variant="body2" fontWeight={600} color="#e9edef" noWrap>
+                                <Typography variant="body2" fontWeight={600} color="var(--pager-text)" noWrap>
                                   {renderHighlight(m.media?.originalName || "")}
                                 </Typography>
-                                <Typography variant="caption" color="#8696a0">
+                                <Typography variant="caption" color="var(--pager-muted)">
                                   Shared by {m.senderName}
                                 </Typography>
                               </Box>
@@ -1302,7 +1278,7 @@ export default function WhatsAppChatPage() {
 
                       {showCode && matchedCode.length > 0 && (
                         <>
-                          <Typography variant="caption" fontWeight={700} color="#8696a0" sx={{ px: 0.5, mt: 0.5 }}>
+                          <Typography variant="caption" fontWeight={700} color="var(--pager-muted)" sx={{ px: 0.5, mt: 0.5 }}>
                             Code ({matchedCode.length})
                           </Typography>
                           {matchedCode.slice(0, 6).map((m) => (
@@ -1312,21 +1288,21 @@ export default function WhatsAppChatPage() {
                               sx={{
                                 p: 1.25,
                                 borderRadius: 2,
-                                bgcolor: "#202c33",
-                                border: "1px solid #2a3942",
+                                bgcolor: "var(--pager-surface)",
+                                border: "1px solid var(--pager-border)",
                                 cursor: "pointer",
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 1.25,
-                                "&:hover": { bgcolor: "#2a3942" },
+                                "&:hover": { bgcolor: "var(--pager-border)" },
                               }}
                             >
-                              <CodeIcon sx={{ color: "#00a884", fontSize: 18 }} />
+                              <CodeIcon sx={{ color: "var(--pager-accent)", fontSize: 18 }} />
                               <Box sx={{ minWidth: 0, flex: 1 }}>
-                                <Typography variant="body2" fontWeight={600} color="#e9edef" noWrap>
+                                <Typography variant="body2" fontWeight={600} color="var(--pager-text)" noWrap>
                                   {renderHighlight(m.code?.filename || "")}
                                 </Typography>
-                                <Typography variant="caption" color="#8696a0" noWrap display="block">
+                                <Typography variant="caption" color="var(--pager-muted)" noWrap display="block">
                                   {m.code?.language} · {m.senderName}
                                 </Typography>
                               </Box>
@@ -1338,7 +1314,7 @@ export default function WhatsAppChatPage() {
                       {(!showMsgs || matchedMsgs.length === 0) &&
                         (!showFiles || matchedFiles.length === 0) &&
                         (!showCode || matchedCode.length === 0) && (
-                          <Typography variant="body2" color="#8696a0" textAlign="center" py={2}>
+                          <Typography variant="body2" color="var(--pager-muted)" textAlign="center" py={2}>
                             No results found for &ldquo;{msgSearch}&rdquo;
                           </Typography>
                         )}
@@ -1361,7 +1337,7 @@ export default function WhatsAppChatPage() {
                     sx={{
                       alignSelf: isMine ? "flex-end" : "flex-start",
                       maxWidth: { xs: "92%", md: "72%" },
-                      bgcolor: isMine ? "#005c4b" : "#202c33",
+                      bgcolor: isMine ? "#005c4b" : "var(--pager-surface)",
                       p: 1.2,
                       borderRadius: 2,
                       position: "relative",
@@ -1378,8 +1354,8 @@ export default function WhatsAppChatPage() {
                           position: "absolute",
                           top: -28,
                           [isMine ? "right" : "left"]: 0,
-                          bgcolor: "#202c33",
-                          border: "1px solid #2a3942",
+                          bgcolor: "var(--pager-surface)",
+                          border: "1px solid var(--pager-border)",
                           borderRadius: 5,
                           px: 0.75,
                           py: 0.25,
@@ -1404,7 +1380,7 @@ export default function WhatsAppChatPage() {
                               fontSize: "0.95rem",
                               px: 0.35,
                               borderRadius: 1,
-                              "&:hover": { bgcolor: "#2a3942", transform: "scale(1.2)" },
+                              "&:hover": { bgcolor: "var(--pager-border)", transform: "scale(1.2)" },
                             }}
                           >
                             {em}
@@ -1413,12 +1389,12 @@ export default function WhatsAppChatPage() {
                       </Box>
                     )}
                     <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
-                      <Typography variant="caption" color="#53bdeb" fontWeight="bold">
+                      <Typography variant="caption" color="var(--pager-accent)" fontWeight="bold">
                         {msg.senderName}
                       </Typography>
                       <IconButton
                         size="small"
-                        sx={{ color: "#8696a0", p: 0 }}
+                        sx={{ color: "var(--pager-muted)", p: 0 }}
                         onClick={(e) => setMsgMenuAnchor({ el: e.currentTarget, msg })}
                       >
                         <MoreVertIcon fontSize="small" />
@@ -1426,15 +1402,15 @@ export default function WhatsAppChatPage() {
                     </Box>
 
                     {replyMsg && (
-                      <Box sx={{ bgcolor: "rgba(0,0,0,0.2)", p: 0.7, borderLeft: "3px solid #00a884", borderRadius: 1, mb: 0.5 }}>
-                        <Typography variant="caption" color="#8696a0">
+                      <Box sx={{ bgcolor: "rgba(0,0,0,0.2)", p: 0.7, borderLeft: "3px solid var(--pager-accent)", borderRadius: 1, mb: 0.5 }}>
+                        <Typography variant="caption" color="var(--pager-muted)">
                           {replyMsg.senderName}: {replyMsg.decryptedText || "[Media]"}
                         </Typography>
                       </Box>
                     )}
 
                     {msg.deletedForEveryone ? (
-                      <Typography variant="body2" fontStyle="italic" color="#8696a0">
+                      <Typography variant="body2" fontStyle="italic" color="var(--pager-muted)">
                         This message was deleted
                       </Typography>
                     ) : (
@@ -1471,11 +1447,11 @@ export default function WhatsAppChatPage() {
                                 href={getMediaFullUrl(msg.media.url)}
                                 target="_blank"
                                 sx={{
-                                  color: "#e9edef",
+                                  color: "var(--pager-text)",
                                   borderColor: "rgba(255,255,255,0.25)",
                                   bgcolor: "rgba(0,0,0,0.2)",
                                   textTransform: "none",
-                                  "&:hover": { borderColor: "#00a884", bgcolor: "rgba(0,0,0,0.35)" },
+                                  "&:hover": { borderColor: "var(--pager-accent)", bgcolor: "rgba(0,0,0,0.35)" },
                                 }}
                               >
                                 {msg.media.originalName}
@@ -1499,12 +1475,12 @@ export default function WhatsAppChatPage() {
                                   href={part}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  style={{ color: "#53bdeb", textDecoration: "underline", wordBreak: "break-all" }}
+                                  style={{ color: "var(--pager-accent)", textDecoration: "underline", wordBreak: "break-all" }}
                                 >
                                   {part}
                                 </a>
                               ) : /^@[A-Za-z0-9_]+/.test(part) ? (
-                                <Box component="span" key={idx} sx={{ color: "#00a884", fontWeight: 700 }}>
+                                <Box component="span" key={idx} sx={{ color: "var(--pager-accent)", fontWeight: 700 }}>
                                   {part}
                                 </Box>
                               ) : (
@@ -1525,8 +1501,8 @@ export default function WhatsAppChatPage() {
                           [isMine ? "right" : "left"]: 10,
                           display: "flex",
                           gap: 0.5,
-                          bgcolor: "#202c33",
-                          border: "1px solid #111b21",
+                          bgcolor: "var(--pager-surface)",
+                          border: "1px solid var(--pager-surface-raised)",
                           borderRadius: 5,
                           px: 0.75,
                           py: 0.15,
@@ -1556,11 +1532,11 @@ export default function WhatsAppChatPage() {
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 0.3,
-                              color: "#e9edef",
+                              color: "var(--pager-text)",
                             }}
                           >
                             <span>{emoji}</span>
-                            {count > 1 && <span style={{ fontSize: "0.7rem", color: "#8696a0" }}>{count}</span>}
+                            {count > 1 && <span style={{ fontSize: "0.75rem", color: "var(--pager-muted)" }}>{count}</span>}
                           </Box>
                         ))}
                       </Box>
@@ -1569,20 +1545,20 @@ export default function WhatsAppChatPage() {
                     {/* Timestamp & Ticks */}
                     <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 0.5, mt: 0.3 }}>
                       {msg.edited && (
-                        <Typography variant="caption" color="#8696a0">
+                        <Typography variant="caption" color="var(--pager-muted)">
                           edited
                         </Typography>
                       )}
-                      <Typography variant="caption" color="#8696a0" sx={{ fontSize: "0.68rem" }}>
+                      <Typography variant="caption" color="var(--pager-muted)" sx={{ fontSize: "0.75rem" }}>
                         {new Date(msg.editedAt || msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </Typography>
                       {isMine &&
                         (msg.readBy.length > 1 ? (
-                          <DoneAllIcon sx={{ fontSize: 15, color: "#53bdeb" }} />
+                          <DoneAllIcon sx={{ fontSize: 15, color: "var(--pager-accent)" }} />
                         ) : msg.deliveredTo.length > 1 ? (
-                          <DoneAllIcon sx={{ fontSize: 15, color: "#8696a0" }} />
+                          <DoneAllIcon sx={{ fontSize: 15, color: "var(--pager-muted)" }} />
                         ) : (
-                          <DoneIcon sx={{ fontSize: 15, color: "#8696a0" }} />
+                          <DoneIcon sx={{ fontSize: 15, color: "var(--pager-muted)" }} />
                         ))}
                     </Box>
                   </Box>
@@ -1593,7 +1569,7 @@ export default function WhatsAppChatPage() {
 
             {/* Reply / Edit / File Preview Banner */}
             {(replyTo || editingMsg || pendingFile) && (
-              <Box sx={{ px: 2, py: 1, bgcolor: "#182229", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
+              <Box sx={{ px: 2, py: 1, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                   {pendingFile && pendingPreviewUrl && pendingFile.type.startsWith("image/") && (
                     <img
@@ -1602,7 +1578,7 @@ export default function WhatsAppChatPage() {
                       style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }}
                     />
                   )}
-                  <Typography variant="caption" color="#00a884">
+                  <Typography variant="caption" color="var(--pager-accent)">
                     {editingMsg
                       ? `Editing: ${editingMsg.decryptedText}`
                       : replyTo
@@ -1627,8 +1603,8 @@ export default function WhatsAppChatPage() {
 
             {/* Paste > 10 lines -> "Send as code?" banner */}
             {pastePromptText && (
-              <Box sx={{ px: 2, py: 0.75, bgcolor: "#182229", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <Typography variant="caption" color="#53bdeb">
+              <Box sx={{ px: 2, py: 0.75, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <Typography variant="caption" color="var(--pager-accent)">
                   You pasted {pastePromptText.split(/\r?\n/).length} lines. Send as a formatted code message?
                 </Typography>
                 <Box sx={{ display: "flex", gap: 1 }}>
@@ -1656,7 +1632,7 @@ export default function WhatsAppChatPage() {
             )}
 
             {/* Composer */}
-            <Box sx={{ px: { xs: 0.75, md: 1.5 }, pt: { xs: 0.75, md: 1.5 }, pb: { xs: "calc(8px + env(safe-area-inset-bottom))", md: 1.5 }, display: "flex", alignItems: "center", gap: { xs: 0.25, md: 1 }, bgcolor: "#202c33" }}>
+            <Box sx={{ px: { xs: 0.75, md: 1.5 }, pt: { xs: 0.75, md: 1.5 }, pb: { xs: "calc(8px + env(safe-area-inset-bottom))", md: 1.5 }, display: "flex", alignItems: "center", gap: { xs: 0.25, md: 1 }, bgcolor: "var(--pager-surface)" }}>
               <IconButton aria-label="Emoji" color="inherit" sx={{ minWidth: 44, minHeight: 44 }} onClick={(e) => { setReactTargetMsg(null); setEmojiAnchor(e.currentTarget); }}>
                 <EmojiEmotionsIcon />
               </IconButton>
@@ -1712,9 +1688,9 @@ export default function WhatsAppChatPage() {
                         minWidth: 220,
                         maxHeight: 180,
                         overflowY: "auto",
-                        bgcolor: "#233138",
-                        color: "#e9edef",
-                        border: "1px solid #2a3942",
+                        bgcolor: "var(--pager-surface)",
+                        color: "var(--pager-text)",
+                        border: "1px solid var(--pager-border)",
                         borderRadius: 2,
                         zIndex: 20,
                         boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
@@ -1727,9 +1703,9 @@ export default function WhatsAppChatPage() {
                             const replaced = textInput.replace(/@([A-Za-z0-9_]*)$/, `@${m.name.replace(/\s+/g, "_")} `);
                             setTextInput(replaced);
                           }}
-                          sx={{ fontSize: "0.875rem", "&:hover": { bgcolor: "#182229" } }}
+                          sx={{ fontSize: "0.875rem", "&:hover": { bgcolor: "var(--pager-surface)" } }}
                         >
-                          <Avatar src={m.avatar ? getMediaFullUrl(m.avatar) : undefined} sx={{ width: 24, height: 24, mr: 1.25, fontSize: "0.75rem", bgcolor: "#00a884", color: "#111b21" }}>
+                          <Avatar src={m.avatar ? getMediaFullUrl(m.avatar) : undefined} sx={{ width: 24, height: 24, mr: 1.25, fontSize: "0.75rem", bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)" }}>
                             {m.name[0]?.toUpperCase()}
                           </Avatar>
                           {m.name}
@@ -1756,7 +1732,7 @@ export default function WhatsAppChatPage() {
                       handleSendMessage();
                     }
                   }}
-                  sx={{ bgcolor: "#2a3942", borderRadius: 2, input: { color: "#e9edef" } }}
+                  sx={{ bgcolor: "var(--pager-border)", borderRadius: 2, input: { color: "var(--pager-text)" } }}
                 />
               </Box>
               {!textInput.trim() && !pendingFile ? (
@@ -1764,7 +1740,7 @@ export default function WhatsAppChatPage() {
                   {recording ? <StopIcon /> : <MicIcon />}
                 </IconButton>
               ) : (
-                <IconButton aria-label="Send message" sx={{ color: "#00a884", minWidth: 44, minHeight: 44 }} onClick={handleSendMessage}>
+                <IconButton aria-label="Send message" sx={{ color: "var(--pager-accent)", minWidth: 44, minHeight: 44 }} onClick={handleSendMessage}>
                   <SendIcon />
                 </IconButton>
               )}
@@ -1884,9 +1860,9 @@ export default function WhatsAppChatPage() {
         maxWidth="xs"
         PaperProps={{
           sx: {
-            bgcolor: "#111b21",
-            color: "#e9edef",
-            border: "1px solid #222e35",
+            bgcolor: "var(--pager-surface-raised)",
+            color: "var(--pager-text)",
+            border: "1px solid var(--pager-border)",
             borderRadius: 3,
           },
         }}
@@ -1895,7 +1871,7 @@ export default function WhatsAppChatPage() {
           {roomModalTab === "join" || joinRoomOpen ? "Join Room" : "Create Room"}
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-          <Box sx={{ display: "flex", bgcolor: "#202c33", p: 0.5, borderRadius: 2, gap: 0.5 }}>
+          <Box sx={{ display: "flex", bgcolor: "var(--pager-surface)", p: 0.5, borderRadius: 2, gap: 0.5 }}>
             <Button
               fullWidth
               size="small"
@@ -1907,8 +1883,8 @@ export default function WhatsAppChatPage() {
               sx={{
                 borderRadius: 1.5,
                 textTransform: "none",
-                bgcolor: roomModalTab === "join" || joinRoomOpen ? "#00a884" : "transparent",
-                color: roomModalTab === "join" || joinRoomOpen ? "#111b21" : "#8696a0",
+                bgcolor: roomModalTab === "join" || joinRoomOpen ? "var(--pager-accent)" : "transparent",
+                color: roomModalTab === "join" || joinRoomOpen ? "var(--pager-surface-raised)" : "var(--pager-muted)",
                 fontWeight: roomModalTab === "join" || joinRoomOpen ? 700 : 500,
               }}
             >
@@ -1925,8 +1901,8 @@ export default function WhatsAppChatPage() {
               sx={{
                 borderRadius: 1.5,
                 textTransform: "none",
-                bgcolor: roomModalTab === "create" && !joinRoomOpen ? "#00a884" : "transparent",
-                color: roomModalTab === "create" && !joinRoomOpen ? "#111b21" : "#8696a0",
+                bgcolor: roomModalTab === "create" && !joinRoomOpen ? "var(--pager-accent)" : "transparent",
+                color: roomModalTab === "create" && !joinRoomOpen ? "var(--pager-surface-raised)" : "var(--pager-muted)",
                 fontWeight: roomModalTab === "create" && !joinRoomOpen ? 700 : 500,
               }}
             >
@@ -1948,7 +1924,7 @@ export default function WhatsAppChatPage() {
                   }
                 }}
                 fullWidth
-                sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef", fontFamily: "monospace" }, label: { color: "#8696a0" } }}
+                sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)", fontFamily: "var(--font-code), monospace" }, label: { color: "var(--pager-muted)" } }}
               />
               <TextField
                 label="Password (if required)"
@@ -1957,7 +1933,7 @@ export default function WhatsAppChatPage() {
                 value={joinPassword}
                 onChange={(e) => setJoinPassword(e.target.value)}
                     fullWidth
-                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                    sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-muted)" } }}
                   />
             </>
           ) : (
@@ -1966,8 +1942,8 @@ export default function WhatsAppChatPage() {
                 size="small"
                 value={newRoomType}
                 onChange={(e) => setNewRoomType(e.target.value as "group" | "guest_room" | "direct")}
-                MenuProps={{ PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" } } }}
-                sx={{ bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" }, "& .MuiSvgIcon-root": { color: "#8696a0" } }}
+                MenuProps={{ PaperProps: { sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" } } }}
+                sx={{ bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& fieldset": { borderColor: "var(--pager-border)" }, "& .MuiSvgIcon-root": { color: "var(--pager-muted)" } }}
               >
                 <MenuItem value="guest_room">Shareable Guest Room (secure code)</MenuItem>
                 {me?.type !== "guest" && <MenuItem value="group">Group Chat</MenuItem>}
@@ -1981,7 +1957,7 @@ export default function WhatsAppChatPage() {
                   onChange={(e) => setDirectTarget(e.target.value)}
                   placeholder="e.g. 3323 or +919876543210"
                   fullWidth
-                  sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                  sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-muted)" } }}
                 />
               ) : (
                 <>
@@ -1997,7 +1973,7 @@ export default function WhatsAppChatPage() {
                       }
                     }}
                     fullWidth
-                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                    sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-muted)" } }}
                   />
                   <TextField
                     label="Optional Password"
@@ -2012,7 +1988,7 @@ export default function WhatsAppChatPage() {
                       }
                     }}
                     fullWidth
-                    sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#8696a0" } }}
+                    sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-muted)" } }}
                   />
                 </>
               )}
@@ -2025,7 +2001,7 @@ export default function WhatsAppChatPage() {
               setCreateRoomOpen(false);
               setJoinRoomOpen(false);
             }}
-            sx={{ color: "#8696a0", textTransform: "none" }}
+            sx={{ color: "var(--pager-muted)", textTransform: "none" }}
           >
             Cancel
           </Button>
@@ -2057,7 +2033,7 @@ export default function WhatsAppChatPage() {
                 await handleCreateRoom();
               }
             }}
-            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#06cf9c" } }}
+            sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#78e3c5" } }}
           >
             {roomModalTab === "join" || joinRoomOpen ? "Join" : newRoomType === "direct" ? "Start Chat" : "Create"}
           </Button>
@@ -2072,14 +2048,14 @@ export default function WhatsAppChatPage() {
         maxWidth="xs"
         PaperProps={{
           sx: {
-            bgcolor: "#111b21",
-            color: "#e9edef",
-            border: "1px solid #2a3942",
+            bgcolor: "var(--pager-surface-raised)",
+            color: "var(--pager-text)",
+            border: "1px solid var(--pager-border)",
             borderRadius: 3,
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid var(--pager-border)", pb: 1.5 }}>
           Room Settings
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
@@ -2110,14 +2086,14 @@ export default function WhatsAppChatPage() {
                 placeholder={activeRoom.name}
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    bgcolor: "#202c33",
-                    color: "#e9edef",
-                    "& fieldset": { borderColor: "#2a3942" },
-                    "&:hover fieldset": { borderColor: "#00a884" },
-                    "&.Mui-focused fieldset": { borderColor: "#00a884" },
+                    bgcolor: "var(--pager-surface)",
+                    color: "var(--pager-text)",
+                    "& fieldset": { borderColor: "var(--pager-border)" },
+                    "&:hover fieldset": { borderColor: "var(--pager-accent)" },
+                    "&.Mui-focused fieldset": { borderColor: "var(--pager-accent)" },
                   },
-                  "& .MuiInputLabel-root": { color: "#8696a0" },
-                  "& .MuiInputLabel-root.Mui-focused": { color: "#00a884" },
+                  "& .MuiInputLabel-root": { color: "var(--pager-muted)" },
+                  "& .MuiInputLabel-root.Mui-focused": { color: "var(--pager-accent)" },
                 }}
               />
               <Button
@@ -2125,12 +2101,12 @@ export default function WhatsAppChatPage() {
                 size="small"
                 disabled={!renameRoomName.trim() || renameRoomName.trim() === activeRoom.name}
                 sx={{
-                  bgcolor: "#00a884",
-                  color: "#111b21",
+                  bgcolor: "var(--pager-accent)",
+                  color: "var(--pager-surface-raised)",
                   fontWeight: 700,
                   textTransform: "none",
-                  "&:hover": { bgcolor: "#06cf9c" },
-                  "&.Mui-disabled": { bgcolor: "#202c33", color: "#667781" },
+                  "&:hover": { bgcolor: "#78e3c5" },
+                  "&.Mui-disabled": { bgcolor: "var(--pager-surface)", color: "var(--pager-muted)" },
                 }}
                 onClick={async () => {
                   try {
@@ -2155,7 +2131,7 @@ export default function WhatsAppChatPage() {
               Join Code: <strong>{activeRoom.code}</strong> (expires in 24h)
             </Typography>
           )}
-          <Typography variant="subtitle2" color="#8696a0">
+          <Typography variant="subtitle2" color="var(--pager-muted)">
             Disappearing Messages
           </Typography>
           <Select
@@ -2163,16 +2139,16 @@ export default function WhatsAppChatPage() {
             value={activeRoom?.disappearingTimer || "off"}
             MenuProps={{
               PaperProps: {
-                sx: { bgcolor: "#233138", color: "#e9edef", border: "1px solid #2a3942" },
+                sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" },
               },
             }}
             sx={{
-              bgcolor: "#202c33",
-              color: "#e9edef",
-              "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
-              "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
-              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
-              "& .MuiSvgIcon-root": { color: "#8696a0" },
+              bgcolor: "var(--pager-surface)",
+              color: "var(--pager-text)",
+              "& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-border)" },
+              "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-accent)" },
+              "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-accent)" },
+              "& .MuiSvgIcon-root": { color: "var(--pager-muted)" },
             }}
             onChange={async (e) => {
               if (!activeRoom) return;
@@ -2188,8 +2164,8 @@ export default function WhatsAppChatPage() {
             <MenuItem value="24h">24 Hours</MenuItem>
             <MenuItem value="7d">7 Days</MenuItem>
           </Select>
-          <Divider sx={{ borderColor: "#222e35" }} />
-          <Typography variant="subtitle2" color="#8696a0">
+          <Divider sx={{ borderColor: "var(--pager-border)" }} />
+          <Typography variant="subtitle2" color="var(--pager-muted)">
             Members ({activeRoom?.members?.length || 0})
           </Typography>
           {activeRoom?.members?.map((m) => (
@@ -2235,11 +2211,11 @@ export default function WhatsAppChatPage() {
             </Box>
           ))}
         </DialogContent>
-        <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2, pt: 1.5, borderTop: "1px solid #222e35" }}>
+        <DialogActions sx={{ justifyContent: "space-between", px: 3, pb: 2, pt: 1.5, borderTop: "1px solid var(--pager-border)" }}>
           <Box sx={{ display: "flex", gap: 1 }}>
             {activeRoom && (
               <Button
-                sx={{ color: "#8696a0", textTransform: "none", fontWeight: 600 }}
+                sx={{ color: "var(--pager-muted)", textTransform: "none", fontWeight: 600 }}
                 onClick={async () => {
                   try {
                     await chatFetch(`/rooms/${activeRoom.id}/clear`, { method: "POST", body: "{}" }, token);
@@ -2274,7 +2250,7 @@ export default function WhatsAppChatPage() {
               </Button>
             )}
           </Box>
-          <Button onClick={() => setRoomInfoOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+          <Button onClick={() => setRoomInfoOpen(false)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Close
           </Button>
         </DialogActions>
@@ -2288,12 +2264,12 @@ export default function WhatsAppChatPage() {
         PaperProps={{
           sx: {
             bgcolor: "rgba(11, 20, 26, 0.96)",
-            color: "#e9edef",
+            color: "var(--pager-text)",
           },
         }}
       >
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 3, py: 1.5 }}>
-          <Typography variant="body2" noWrap sx={{ maxWidth: 420, color: "#e9edef" }}>
+          <Typography variant="body2" noWrap sx={{ maxWidth: 420, color: "var(--pager-text)" }}>
             {viewerMedia?.originalName || "Image"}
           </Typography>
           <Box sx={{ display: "flex", gap: 1 }}>
@@ -2301,7 +2277,7 @@ export default function WhatsAppChatPage() {
               <IconButton
                 size="small"
                 onClick={() => downloadMediaFile(viewerMedia.url, viewerMedia.originalName)}
-                sx={{ color: "#e9edef", bgcolor: "#202c33", "&:hover": { bgcolor: "#2a3942" } }}
+                sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", "&:hover": { bgcolor: "var(--pager-border)" } }}
               >
                 <DownloadIcon fontSize="small" />
               </IconButton>
@@ -2309,7 +2285,7 @@ export default function WhatsAppChatPage() {
             <IconButton
               size="small"
               onClick={() => setViewerMedia(null)}
-              sx={{ color: "#e9edef", bgcolor: "#202c33", "&:hover": { bgcolor: "#2a3942" } }}
+              sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", "&:hover": { bgcolor: "var(--pager-border)" } }}
             >
               <CloseIcon fontSize="small" />
             </IconButton>
@@ -2338,14 +2314,14 @@ export default function WhatsAppChatPage() {
         maxWidth="md"
         PaperProps={{
           sx: {
-            bgcolor: "#111b21",
-            color: "#e9edef",
-            border: "1px solid #2a3942",
+            bgcolor: "var(--pager-surface-raised)",
+            color: "var(--pager-text)",
+            border: "1px solid var(--pager-border)",
             borderRadius: 3,
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid var(--pager-border)", pb: 1.5 }}>
           Send Code Message
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
@@ -2364,14 +2340,14 @@ export default function WhatsAppChatPage() {
               fullWidth
               sx={{
                 "& .MuiOutlinedInput-root": {
-                  bgcolor: "#202c33",
-                  color: "#e9edef",
-                  "& fieldset": { borderColor: "#2a3942" },
-                  "&:hover fieldset": { borderColor: "#00a884" },
-                  "&.Mui-focused fieldset": { borderColor: "#00a884" },
+                  bgcolor: "var(--pager-surface)",
+                  color: "var(--pager-text)",
+                  "& fieldset": { borderColor: "var(--pager-border)" },
+                  "&:hover fieldset": { borderColor: "var(--pager-accent)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--pager-accent)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8696a0" },
-                "& .MuiInputLabel-root.Mui-focused": { color: "#00a884" },
+                "& .MuiInputLabel-root": { color: "var(--pager-muted)" },
+                "& .MuiInputLabel-root.Mui-focused": { color: "var(--pager-accent)" },
               }}
             />
             <Select
@@ -2384,21 +2360,21 @@ export default function WhatsAppChatPage() {
               MenuProps={{
                 PaperProps: {
                   sx: {
-                    bgcolor: "#233138",
-                    color: "#e9edef",
-                    border: "1px solid #2a3942",
+                    bgcolor: "var(--pager-surface)",
+                    color: "var(--pager-text)",
+                    border: "1px solid var(--pager-border)",
                     maxHeight: 300,
                   },
                 },
               }}
               sx={{
                 minWidth: { xs: "100%", sm: 160 },
-                bgcolor: "#202c33",
-                color: "#e9edef",
-                "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
-                "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
-                "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "#00a884" },
-                "& .MuiSvgIcon-root": { color: "#8696a0" },
+                bgcolor: "var(--pager-surface)",
+                color: "var(--pager-text)",
+                "& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-border)" },
+                "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-accent)" },
+                "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-accent)" },
+                "& .MuiSvgIcon-root": { color: "var(--pager-muted)" },
               }}
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
@@ -2425,31 +2401,31 @@ export default function WhatsAppChatPage() {
             style={{
               width: "100%",
               minHeight: 260,
-              fontFamily: "monospace",
+              fontFamily: "var(--font-code), monospace",
               fontSize: 13,
               whiteSpace: "pre",
               overflowX: "auto",
               padding: 12,
-              backgroundColor: "#0d1117",
-              color: "#e6edf3",
+              backgroundColor: "var(--pager-bg)",
+              color: "var(--pager-text)",
               border: "1px solid #30363d",
               borderRadius: 6,
               tabSize: 2,
             }}
           />
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
-          <Button onClick={() => setCodeModalOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid var(--pager-border)" }}>
+          <Button onClick={() => setCodeModalOpen(false)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Cancel
           </Button>
           <Button
             variant="contained"
             sx={{
-              bgcolor: "#00a884",
-              color: "#111b21",
+              bgcolor: "var(--pager-accent)",
+              color: "var(--pager-surface-raised)",
               fontWeight: 700,
               textTransform: "none",
-              "&:hover": { bgcolor: "#06cf9c" },
+              "&:hover": { bgcolor: "#78e3c5" },
             }}
             onClick={() => {
               if (!activeRoomId || !codeContent.length) return;
@@ -2481,13 +2457,13 @@ export default function WhatsAppChatPage() {
         PaperProps={{
           sx: {
             width: { xs: "100%", md: 360 },
-            bgcolor: "#111b21",
-            color: "#e9edef",
-            borderRight: "1px solid #222e35",
+            bgcolor: "var(--pager-surface-raised)",
+            color: "var(--pager-text)",
+            borderRight: "1px solid var(--pager-border)",
           },
         }}
       >
-        <Box sx={{ p: 2, bgcolor: "#202c33", display: "flex", alignItems: "center", gap: 2 }}>
+        <Box sx={{ p: 2, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", gap: 2 }}>
           <IconButton color="inherit" onClick={() => setProfileOpen(false)}>
             <ArrowBackIcon />
           </IconButton>
@@ -2508,13 +2484,13 @@ export default function WhatsAppChatPage() {
                 borderRadius: "50%",
                 overflow: "hidden",
                 cursor: "pointer",
-                border: "3px solid #00a884",
+                border: "3px solid var(--pager-accent)",
                 "&:hover .dp-overlay": { opacity: 1 },
               }}
             >
               <Avatar
                 src={profileAvatar ? getMediaFullUrl(profileAvatar) : undefined}
-                sx={{ width: "100%", height: "100%", fontSize: "3rem", bgcolor: "#202c33" }}
+                sx={{ width: "100%", height: "100%", fontSize: "3rem", bgcolor: "var(--pager-surface)" }}
               >
                 {profileName[0]?.toUpperCase()}
               </Avatar>
@@ -2532,7 +2508,7 @@ export default function WhatsAppChatPage() {
                   transition: "opacity 0.2s",
                 }}
               >
-                <Typography variant="caption" fontWeight="bold" color="#e9edef" textAlign="center" px={1}>
+                <Typography variant="caption" fontWeight="bold" color="var(--pager-text)" textAlign="center" px={1}>
                   CHANGE PROFILE PHOTO
                 </Typography>
               </Box>
@@ -2579,7 +2555,7 @@ export default function WhatsAppChatPage() {
             value={profileName}
             onChange={(e) => setProfileName(e.target.value)}
             fullWidth
-            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#00a884" } }}
+            sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-accent)" } }}
           />
           <TextField
             label="About"
@@ -2587,13 +2563,13 @@ export default function WhatsAppChatPage() {
             value={profileAbout}
             onChange={(e) => setProfileAbout(e.target.value)}
             fullWidth
-            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef" }, label: { color: "#00a884" } }}
+            sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)" }, label: { color: "var(--pager-accent)" } }}
           />
 
           <Button
             variant="contained"
             fullWidth
-            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#06cf9c" } }}
+            sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 700, textTransform: "none", borderRadius: 2, "&:hover": { bgcolor: "#78e3c5" } }}
             onClick={async () => {
               try {
                 const updated = await chatFetch<ChatUser>(
@@ -2615,9 +2591,9 @@ export default function WhatsAppChatPage() {
           </Button>
 
           {me.type === "guest" && me.guestRecoveryCode && (
-            <Box sx={{ p: 1.5, bgcolor: "#202c33", borderRadius: 2 }}>
-              <Typography variant="caption" color="#8696a0">
-                Guest Recovery Code (15 days): <strong style={{ color: "#00a884" }}>{me.guestRecoveryCode}</strong>
+            <Box sx={{ p: 1.5, bgcolor: "var(--pager-surface)", borderRadius: 2 }}>
+              <Typography variant="caption" color="var(--pager-muted)">
+                Guest Recovery Code (15 days): <strong style={{ color: "var(--pager-accent)" }}>{me.guestRecoveryCode}</strong>
               </Typography>
             </Box>
           )}
@@ -2631,9 +2607,9 @@ export default function WhatsAppChatPage() {
         onClose={() => setAvatarMenuAnchor(null)}
         PaperProps={{
           sx: {
-            bgcolor: "#233138",
-            color: "#e9edef",
-            border: "1px solid #2a3942",
+            bgcolor: "var(--pager-surface)",
+            color: "var(--pager-text)",
+            border: "1px solid var(--pager-border)",
             borderRadius: 2,
             minWidth: 210,
             py: 0.5,
@@ -2643,7 +2619,7 @@ export default function WhatsAppChatPage() {
               py: 1,
               px: 2,
               gap: 0.5,
-              "&:hover": { bgcolor: "#182229" },
+              "&:hover": { bgcolor: "var(--pager-surface)" },
             },
           },
         }}
@@ -2657,13 +2633,13 @@ export default function WhatsAppChatPage() {
             setProfileOpen(true);
           }}
         >
-          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+          <ListItemIcon sx={{ color: "var(--pager-muted)", minWidth: 32 }}>
             <PersonIcon fontSize="small" />
           </ListItemIcon>
           Profile (DP &amp; About)
         </MenuItem>
         <MenuItem component={Link} href="/chat/code" onClick={() => setAvatarMenuAnchor(null)}>
-          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+          <ListItemIcon sx={{ color: "var(--pager-muted)", minWidth: 32 }}>
             <CodeIcon fontSize="small" />
           </ListItemIcon>
           Code Space
@@ -2674,7 +2650,7 @@ export default function WhatsAppChatPage() {
             setCreateRoomOpen(true);
           }}
         >
-          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+          <ListItemIcon sx={{ color: "var(--pager-muted)", minWidth: 32 }}>
             <AddIcon fontSize="small" />
           </ListItemIcon>
           New Room
@@ -2685,7 +2661,7 @@ export default function WhatsAppChatPage() {
             setJoinRoomOpen(true);
           }}
         >
-          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+          <ListItemIcon sx={{ color: "var(--pager-muted)", minWidth: 32 }}>
             <GroupAddIcon fontSize="small" />
           </ListItemIcon>
           Join Room
@@ -2696,12 +2672,12 @@ export default function WhatsAppChatPage() {
             setAvatarMenuAnchor(null);
           }}
         >
-          <ListItemIcon sx={{ color: "#8696a0", minWidth: 32 }}>
+          <ListItemIcon sx={{ color: "var(--pager-muted)", minWidth: 32 }}>
             <NotificationsIcon fontSize="small" />
           </ListItemIcon>
           Notifications
         </MenuItem>
-        <Divider sx={{ borderColor: "#2a3942", my: 0.5 }} />
+        <Divider sx={{ borderColor: "var(--pager-border)", my: 0.5 }} />
         <MenuItem
           sx={{ color: "#f15c6d" }}
           onClick={() => {
@@ -2727,12 +2703,12 @@ export default function WhatsAppChatPage() {
         anchorEl={notifAnchor}
         onClose={() => setNotifAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", p: 2, width: 260 } }}
+        PaperProps={{ sx: { bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", border: "1px solid var(--pager-border)", p: 2, width: 260 } }}
       >
         <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
           Notifications
         </Typography>
-        <Typography variant="caption" color="#8696a0" sx={{ display: "block", mb: 1.5 }}>
+        <Typography variant="caption" color="var(--pager-muted)" sx={{ display: "block", mb: 1.5 }}>
           Browser permission: <strong>{notifPermission}</strong>
         </Typography>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -2743,10 +2719,10 @@ export default function WhatsAppChatPage() {
             sx={{
               textTransform: "none",
               fontWeight: 700,
-              borderColor: "#2a3942",
-              bgcolor: notifEnabled ? "#00a884" : "transparent",
-              color: notifEnabled ? "#111b21" : "#e9edef",
-              "&:hover": { bgcolor: notifEnabled ? "#06cf9c" : "#2a3942" },
+              borderColor: "var(--pager-border)",
+              bgcolor: notifEnabled ? "var(--pager-accent)" : "transparent",
+              color: notifEnabled ? "var(--pager-surface-raised)" : "var(--pager-text)",
+              "&:hover": { bgcolor: notifEnabled ? "#78e3c5" : "var(--pager-border)" },
             }}
           >
             Desktop Popups: {notifEnabled ? "On" : "Off"}
@@ -2758,10 +2734,10 @@ export default function WhatsAppChatPage() {
             sx={{
               textTransform: "none",
               fontWeight: 700,
-              borderColor: "#2a3942",
-              bgcolor: soundEnabled ? "#00a884" : "transparent",
-              color: soundEnabled ? "#111b21" : "#e9edef",
-              "&:hover": { bgcolor: soundEnabled ? "#06cf9c" : "#2a3942" },
+              borderColor: "var(--pager-border)",
+              bgcolor: soundEnabled ? "var(--pager-accent)" : "transparent",
+              color: soundEnabled ? "var(--pager-surface-raised)" : "var(--pager-text)",
+              "&:hover": { bgcolor: soundEnabled ? "#78e3c5" : "var(--pager-border)" },
             }}
           >
             Sound Chime: {soundEnabled ? "On" : "Off"}
@@ -2780,13 +2756,13 @@ export default function WhatsAppChatPage() {
                     .catch(() => setToast("Notification request blocked by browser"));
                 }
               }}
-              sx={{ textTransform: "none", borderColor: "#53bdeb", color: "#53bdeb" }}
+              sx={{ textTransform: "none", borderColor: "var(--pager-accent)", color: "var(--pager-accent)" }}
             >
               Request Permission
             </Button>
           )}
           {notifPermission === "denied" && (
-            <Typography variant="caption" color="#8696a0" sx={{ mt: 0.5 }}>
+            <Typography variant="caption" color="var(--pager-muted)" sx={{ mt: 0.5 }}>
               Desktop popups are blocked by your browser (sound still works). Allow Notifications in your address bar site settings on localhost or HTTPS.
             </Typography>
           )}

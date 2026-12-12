@@ -47,6 +47,7 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { chatFetch } from "@/features/chat/api";
 import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
+import { PagerLogo } from "@/components/chat/PagerLogo";
 import {
   detectLanguage,
   downloadTextFile,
@@ -147,6 +148,7 @@ export default function CodeSpacePage() {
   const [previewVersion, setPreviewVersion] = useState<CodeVersion | null>(null);
   const [conflictNode, setConflictNode] = useState<CodeNode | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -408,12 +410,12 @@ export default function CodeSpacePage() {
         <ListItemButton
           selected={node.id === activeFileId}
           onClick={() => (node.type === "file" ? openFile(node) : null)}
-          sx={{ pl: 1.5 + depth * 2, py: 0.5, "&.Mui-selected": { bgcolor: "#2a3942" } }}
+          sx={{ pl: 1.5 + depth * 2, py: 0.5, "&.Mui-selected": { bgcolor: "var(--pager-border)" } }}
         >
           {node.type === "folder" ? (
-            <FolderIcon sx={{ fontSize: 18, mr: 1, color: "#53bdeb" }} />
+            <FolderIcon sx={{ fontSize: 18, mr: 1, color: "var(--pager-accent)" }} />
           ) : (
-            <InsertDriveFileIcon sx={{ fontSize: 18, mr: 1, color: "#8696a0" }} />
+            <InsertDriveFileIcon sx={{ fontSize: 18, mr: 1, color: "var(--pager-muted)" }} />
           )}
           <Typography variant="body2" noWrap sx={{ flex: 1 }}>
             {node.name}
@@ -425,7 +427,7 @@ export default function CodeSpacePage() {
                 e.stopPropagation();
                 setNewNodeOpen({ type: "file", parentId: node.id });
               }}
-              sx={{ color: "#8696a0", p: 0.25 }}
+              sx={{ color: "var(--pager-muted)", p: 0.25 }}
             >
               <AddIcon fontSize="small" />
             </IconButton>
@@ -441,7 +443,7 @@ export default function CodeSpacePage() {
                 await loadNodes(activeSpaceId);
                 socketRef.current?.emit("codespace:tree:changed", activeSpaceId);
               }}
-              sx={{ color: "#8696a0", p: 0.25 }}
+              sx={{ color: "var(--pager-muted)", p: 0.25 }}
             >
               <DeleteIcon fontSize="small" />
             </IconButton>
@@ -469,12 +471,13 @@ export default function CodeSpacePage() {
   }
 
   const sidebarContent = (
-    <Box sx={{ width: { xs: "min(290px, 88vw)", md: 290 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "#111b21", color: "#e9edef" }}>
-      <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#202c33" }}>
+    <Box sx={{ width: { xs: "min(290px, 88vw)", md: 290 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)" }}>
+      <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "var(--pager-surface)" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <IconButton component={Link} href="/chat" size="small" color="inherit">
             <ArrowBackIcon fontSize="small" />
           </IconButton>
+          <PagerLogo variant="mark" height={28} />
           <Typography variant="subtitle1" fontWeight="bold">
             Code Space
           </Typography>
@@ -501,7 +504,7 @@ export default function CodeSpacePage() {
           displayEmpty
           value={activeSpaceId || ""}
           renderValue={(val) => {
-            if (!val) return <span style={{ color: "#8696a0" }}>Select or create a space</span>;
+            if (!val) return <span style={{ color: "var(--pager-muted)" }}>Select or create a space</span>;
             const sp = spaces.find((s) => s.id === val);
             return sp ? `${sp.name} (${sp.myRole})` : val;
           }}
@@ -512,10 +515,10 @@ export default function CodeSpacePage() {
           }}
           MenuProps={{
             PaperProps: {
-              sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" },
+              sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" },
             },
           }}
-          sx={{ bgcolor: "#202c33", color: "#e9edef", "& .MuiSvgIcon-root": { color: "#8696a0" } }}
+          sx={{ bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& .MuiSvgIcon-root": { color: "var(--pager-muted)" } }}
         >
           {spaces.map((s) => (
             <MenuItem key={s.id} value={s.id}>
@@ -529,26 +532,26 @@ export default function CodeSpacePage() {
       {activeSpace && (
         <Box sx={{ px: 1.5, pb: 1.5, display: "flex", flexDirection: "column", gap: 1.2 }}>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <Typography variant="caption" sx={{ color: "#8696a0", fontWeight: 700, letterSpacing: 0.8 }}>
+            <Typography variant="caption" sx={{ color: "var(--pager-muted)", fontWeight: 700, letterSpacing: 0.8 }}>
               EXPLORER
             </Typography>
             <Box sx={{ display: "flex", gap: 0.5 }}>
               {canEdit && (
                 <>
                   <Tooltip title="New File">
-                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "file", parentId: null })} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "file", parentId: null })} sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", borderRadius: 1.5, p: 0.5 }}>
                       <AddIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
                   <Tooltip title="New Folder">
-                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "folder", parentId: null })} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                    <IconButton size="small" onClick={() => setNewNodeOpen({ type: "folder", parentId: null })} sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", borderRadius: 1.5, p: 0.5 }}>
                       <CreateNewFolderIcon sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
                 </>
               )}
               <Tooltip title="Download Space ZIP">
-                <IconButton size="small" onClick={() => handleDownloadZip()} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                <IconButton size="small" onClick={() => handleDownloadZip()} sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", borderRadius: 1.5, p: 0.5 }}>
                   <ArchiveIcon sx={{ fontSize: 16 }} />
                 </IconButton>
               </Tooltip>
@@ -576,7 +579,7 @@ export default function CodeSpacePage() {
                       }
                       setToast(`Code: ${activeSpace.shareCode} • Link copied!`);
                     }}
-                    sx={{ color: "#00a884", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}
+                    sx={{ color: "var(--pager-accent)", bgcolor: "var(--pager-surface)", borderRadius: 1.5, p: 0.5 }}
                   >
                     <ShareIcon sx={{ fontSize: 16 }} />
                   </IconButton>
@@ -584,7 +587,7 @@ export default function CodeSpacePage() {
               )}
               {activeSpace.myRole === "owner" && (
                 <Tooltip title="Manage Members">
-                  <IconButton size="small" onClick={() => setMembersOpen(true)} sx={{ color: "#e9edef", bgcolor: "#202c33", borderRadius: 1.5, p: 0.5 }}>
+                  <IconButton size="small" onClick={() => setMembersOpen(true)} sx={{ color: "var(--pager-text)", bgcolor: "var(--pager-surface)", borderRadius: 1.5, p: 0.5 }}>
                     <PeopleIcon sx={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
@@ -610,16 +613,16 @@ export default function CodeSpacePage() {
               }
             }}
             sx={{
-              bgcolor: "#202c33",
+              bgcolor: "var(--pager-surface)",
               borderRadius: 2,
-              "& fieldset": { borderColor: "#2a3942" },
-              input: { color: "#e9edef", fontSize: "0.8rem" },
+              "& fieldset": { borderColor: "var(--pager-border)" },
+              input: { color: "var(--pager-text)", fontSize: "0.8rem" },
             }}
           />
         </Box>
       )}
 
-      <Divider sx={{ borderColor: "#222e35" }} />
+      <Divider sx={{ borderColor: "var(--pager-border)" }} />
       <List dense sx={{ flex: 1, overflowY: "auto" }}>
         {renderTree(null, 0)}
       </List>
@@ -631,10 +634,10 @@ export default function CodeSpacePage() {
     (activeFile ? detectLanguage(activeFile.name, draftContent, activeFile.kind) : "plaintext");
 
   return (
-    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "#0b141a", color: "#e9edef", overflow: "hidden" }}>
+    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "var(--pager-bg)", color: "var(--pager-text)", overflow: "hidden" }}>
       {/* Desktop Sidebar */}
       {!sidebarCollapsed && (
-        <Box sx={{ display: { xs: "none", md: "block" }, borderRight: "1px solid #222e35" }}>{sidebarContent}</Box>
+        <Box sx={{ display: { xs: "none", md: "block" }, borderRight: "1px solid var(--pager-border)" }}>{sidebarContent}</Box>
       )}
 
       {/* Mobile Drawer */}
@@ -645,7 +648,7 @@ export default function CodeSpacePage() {
       {/* Main Editor / Viewer Area */}
       <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
         {/* Top Bar */}
-        <Box sx={{ p: { xs: 0.75, md: 1 }, bgcolor: "#202c33", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+        <Box sx={{ p: { xs: 0.75, md: 1 }, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
             <IconButton sx={{ display: { md: "none" }, color: "inherit" }} onClick={() => setMobileDrawerOpen(true)}>
               <MenuIcon />
@@ -657,27 +660,38 @@ export default function CodeSpacePage() {
             </Tooltip>
             {activeFile ? (
               <>
-                <Typography variant="subtitle1" fontFamily="monospace" fontWeight="bold" noWrap sx={{ maxWidth: { xs: "55vw", md: "none" } }}>
+                <Typography variant="subtitle1" fontFamily="var(--font-code), monospace" fontWeight="bold" noWrap sx={{ maxWidth: { xs: "55vw", md: "none" } }}>
                   {activeFile.name}
                 </Typography>
-                {dirty && <Chip size="small" label="Unsaved changes" color="warning" sx={{ height: 20 }} />}
+                <Chip size="small" label={dirty ? "Unsaved" : "Saved"} color={dirty ? "warning" : "default"} sx={{ height: 24, display: { xs: dirty ? "inline-flex" : "none", sm: "inline-flex" } }} />
+                {activeSpace && <Chip size="small" label={`${activeSpace.myRole} access`} sx={{ height: 24, textTransform: "capitalize", display: { xs: "none", md: "inline-flex" } }} />}
                 {presenceMsg && <Chip size="small" label={presenceMsg} color="info" sx={{ height: 20 }} />}
               </>
             ) : (
-              <Typography variant="subtitle1" color="#8696a0">
+              <Typography variant="subtitle1" color="var(--pager-muted)">
                 Select or create a file
               </Typography>
             )}
           </Box>
 
           {activeFile && (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, width: { xs: "100%", md: "auto" }, overflowX: { xs: "auto", md: "visible" }, flexWrap: "nowrap", pb: { xs: 0.5, md: 0 }, "& > *": { flexShrink: 0 } }}>
+            <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", gap: 1, ml: "auto" }}>
+              {canEdit && <Button size="small" variant="contained" startIcon={<SaveIcon />} disabled={!dirty} onClick={() => handleSave(false)} sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", textTransform: "none", minHeight: 40, "&.Mui-disabled": { bgcolor: "var(--pager-border)", color: "var(--pager-muted)" } }}>Save</Button>}
+              <Button size="small" onClick={() => setMobileToolsOpen(true)} aria-expanded={mobileToolsOpen} sx={{ color: "var(--pager-text)", textTransform: "none", minHeight: 40 }}>File options</Button>
+            </Box>
+          )}
+
+          {activeFile && (
+            <>
+            {mobileToolsOpen && <Box onClick={() => setMobileToolsOpen(false)} sx={{ display: { xs: "block", md: "none" }, position: "fixed", inset: 0, bgcolor: "rgba(0,0,0,.55)", zIndex: 1299 }} />}
+            <Box role={mobileToolsOpen ? "dialog" : undefined} aria-label={mobileToolsOpen ? "File options" : undefined} onKeyDown={(event) => { if (event.key === "Escape") setMobileToolsOpen(false); }} sx={{ display: { xs: mobileToolsOpen ? "flex" : "none", md: "flex" }, alignItems: "center", gap: 1, width: { xs: "100%", md: "auto" }, flexWrap: { xs: "wrap", md: "nowrap" }, p: { xs: 2, md: 0 }, position: { xs: "fixed", md: "static" }, bottom: 0, left: 0, right: 0, maxHeight: { xs: "70dvh", md: "none" }, overflowY: { xs: "auto", md: "visible" }, bgcolor: { xs: "var(--pager-surface)", md: "transparent" }, borderTop: { xs: "1px solid var(--pager-border)", md: "none" }, zIndex: { xs: 1300, md: "auto" }, "& > *": { flexShrink: 0 } }}>
+              <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", justifyContent: "space-between", width: "100%", mb: 1 }}><Typography fontWeight={700}>File options · {activeSpace?.myRole} access</Typography><Button onClick={() => setMobileToolsOpen(false)} sx={{ color: "var(--pager-text)", textTransform: "none" }}>Close</Button></Box>
               <Select
                 size="small"
                 value={activeFile.kind || "code"}
                 disabled={!canEdit}
                 MenuProps={{
-                  PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942" } },
+                  PaperProps: { sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" } },
                 }}
                 onChange={async (e) => {
                   if (!activeSpaceId) return;
@@ -698,13 +712,13 @@ export default function CodeSpacePage() {
                   setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
                 }}
                 sx={{
-                  color: "#e9edef",
-                  bgcolor: "#111b21",
+                  color: "var(--pager-text)",
+                  bgcolor: "var(--pager-surface-raised)",
                   borderRadius: 1.5,
                   height: 32,
                   fontSize: "0.8rem",
-                  "& fieldset": { borderColor: "#2a3942" },
-                  "& .MuiSvgIcon-root": { color: "#8696a0" },
+                  "& fieldset": { borderColor: "var(--pager-border)" },
+                  "& .MuiSvgIcon-root": { color: "var(--pager-muted)" },
                 }}
               >
                 <MenuItem value="code">Code</MenuItem>
@@ -717,7 +731,7 @@ export default function CodeSpacePage() {
                 value={effectiveLanguage}
                 disabled={!canEdit || activeFile.kind === "prompt" || activeFile.kind === "note"}
                 MenuProps={{
-                  PaperProps: { sx: { bgcolor: "#202c33", color: "#e9edef", border: "1px solid #2a3942", maxHeight: 320 } },
+                  PaperProps: { sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)", maxHeight: 320 } },
                 }}
                 onChange={async (e) => {
                   if (!activeSpaceId) return;
@@ -736,13 +750,13 @@ export default function CodeSpacePage() {
                   setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
                 }}
                 sx={{
-                  color: "#e9edef",
-                  bgcolor: "#111b21",
+                  color: "var(--pager-text)",
+                  bgcolor: "var(--pager-surface-raised)",
                   borderRadius: 1.5,
                   height: 32,
                   fontSize: "0.8rem",
-                  "& fieldset": { borderColor: "#2a3942" },
-                  "& .MuiSvgIcon-root": { color: "#8696a0" },
+                  "& fieldset": { borderColor: "var(--pager-border)" },
+                  "& .MuiSvgIcon-root": { color: "var(--pager-muted)" },
                 }}
               >
                 {SUPPORTED_LANGUAGES.map((l) => (
@@ -758,11 +772,11 @@ export default function CodeSpacePage() {
                 startIcon={viewMode === "edit" ? <VisibilityIcon /> : <EditIcon />}
                 onClick={() => setViewMode((m) => (m === "edit" ? "view" : "edit"))}
                 sx={{
-                  borderColor: "#2a3942",
-                  color: "#e9edef",
+                  borderColor: "var(--pager-border)",
+                  color: "var(--pager-text)",
                   textTransform: "none",
                   borderRadius: 1.5,
-                  "&:hover": { borderColor: "#00a884", color: "#00a884" },
+                  "&:hover": { borderColor: "var(--pager-accent)", color: "var(--pager-accent)" },
                 }}
               >
                 {viewMode === "edit" ? "View" : "Edit"}
@@ -776,13 +790,13 @@ export default function CodeSpacePage() {
                   onClick={() => handleSave(false)}
                   disabled={!dirty}
                   sx={{
-                    bgcolor: "#00a884",
-                    color: "#111b21",
+                    bgcolor: "var(--pager-accent)",
+                    color: "var(--pager-surface-raised)",
                     fontWeight: 700,
                     textTransform: "none",
                     borderRadius: 1.5,
-                    "&:hover": { bgcolor: "#06cf9c" },
-                    "&.Mui-disabled": { bgcolor: "#2a3942", color: "#8696a0" },
+                    "&:hover": { bgcolor: "#78e3c5" },
+                    "&.Mui-disabled": { bgcolor: "var(--pager-border)", color: "var(--pager-muted)" },
                   }}
                 >
                   Save
@@ -896,13 +910,14 @@ export default function CodeSpacePage() {
                 </IconButton>
               </Tooltip>
             </Box>
+            </>
           )}
         </Box>
 
         {/* Editor / View Body */}
         {activeFile ? (
           viewMode === "edit" && canEdit ? (
-            <Box sx={{ flex: 1, position: "relative", bgcolor: "#0d1117", overflow: "hidden", display: "flex" }}>
+            <Box sx={{ flex: 1, position: "relative", bgcolor: "var(--pager-bg)", overflow: "hidden", display: "flex" }}>
               {/* Line Numbers Gutter */}
               <Box
                 id="code-gutter"
@@ -910,12 +925,12 @@ export default function CodeSpacePage() {
                   width: 52,
                   py: "16px",
                   pr: 1.5,
-                  bgcolor: "#0d1117",
-                  borderRight: "1px solid #222e35",
-                  fontFamily: "monospace",
+                  bgcolor: "var(--pager-bg)",
+                  borderRight: "1px solid var(--pager-border)",
+                  fontFamily: "var(--font-code), monospace",
                   fontSize: 14,
                   lineHeight: 1.5,
-                  color: "#6e7681",
+                  color: "var(--pager-muted)",
                   textAlign: "right",
                   userSelect: "none",
                   overflow: "hidden",
@@ -938,7 +953,7 @@ export default function CodeSpacePage() {
                     inset: 0,
                     p: "16px",
                     m: 0,
-                    fontFamily: "monospace",
+                    fontFamily: "var(--font-code), monospace",
                     fontSize: 14,
                     lineHeight: 1.5,
                     whiteSpace: wrapLines ? "pre-wrap" : "pre",
@@ -1000,7 +1015,7 @@ export default function CodeSpacePage() {
                     zIndex: 1,
                     width: "100%",
                     height: "100%",
-                    fontFamily: "monospace",
+                    fontFamily: "var(--font-code), monospace",
                     fontSize: 14,
                     lineHeight: 1.5,
                     whiteSpace: wrapLines ? "pre-wrap" : "pre",
@@ -1008,7 +1023,7 @@ export default function CodeSpacePage() {
                     padding: 16,
                     backgroundColor: "transparent",
                     color: "transparent",
-                    caretColor: "#e6edf3",
+                    caretColor: "var(--pager-text)",
                     border: "none",
                     outline: "none",
                     resize: "none",
@@ -1018,10 +1033,10 @@ export default function CodeSpacePage() {
               </Box>
             </Box>
           ) : (
-            <Box className="hljs" sx={{ flex: 1, overflow: "auto", p: 2, bgcolor: "#0d1117", fontFamily: "monospace", fontSize: 14, lineHeight: 1.5 }}>
+            <Box className="hljs" sx={{ flex: 1, overflow: "auto", p: 2, bgcolor: "var(--pager-bg)", fontFamily: "var(--font-code), monospace", fontSize: 14, lineHeight: 1.5 }}>
               {draftContent.split(/\r?\n/).map((line, idx) => (
                 <Box key={idx} sx={{ display: "flex", whiteSpace: wrapLines ? "pre-wrap" : "pre" }}>
-                  <Box component="span" sx={{ userSelect: "none", color: "#6e7681", minWidth: 40, pr: 2, textAlign: "right", flexShrink: 0 }}>
+                  <Box component="span" sx={{ userSelect: "none", color: "var(--pager-muted)", minWidth: 40, pr: 2, textAlign: "right", flexShrink: 0 }}>
                     {idx + 1}
                   </Box>
                   <Box component="span" dangerouslySetInnerHTML={{ __html: highlightLineHtml(line, effectiveLanguage) || " " }} />
@@ -1030,8 +1045,8 @@ export default function CodeSpacePage() {
             </Box>
           )
         ) : (
-          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, color: "#8696a0" }}>
-            <Typography variant="h6" color="#e9edef">
+          <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, color: "var(--pager-muted)" }}>
+            <Typography variant="h6" color="var(--pager-text)">
               {activeSpace ? activeSpace.name : "Code Space"}
             </Typography>
             <Typography variant="body2">
@@ -1045,7 +1060,7 @@ export default function CodeSpacePage() {
                   setLinkRoomId(undefined);
                   setNewSpaceOpen(true);
                 }}
-                sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 600, textTransform: "none", mt: 1, "&:hover": { bgcolor: "#06cf9c" } }}
+                sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 600, textTransform: "none", mt: 1, "&:hover": { bgcolor: "#78e3c5" } }}
               >
                 Create Code Space
               </Button>
@@ -1057,7 +1072,7 @@ export default function CodeSpacePage() {
                   variant="contained"
                   startIcon={<AddIcon />}
                   onClick={() => setNewNodeOpen({ type: "file", parentId: null })}
-                  sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 600, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
+                  sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 600, textTransform: "none", "&:hover": { bgcolor: "#78e3c5" } }}
                 >
                   New File
                 </Button>
@@ -1065,7 +1080,7 @@ export default function CodeSpacePage() {
                   variant="outlined"
                   startIcon={<CreateNewFolderIcon />}
                   onClick={() => setNewNodeOpen({ type: "folder", parentId: null })}
-                  sx={{ borderColor: "#2a3942", color: "#e9edef", textTransform: "none" }}
+                  sx={{ borderColor: "var(--pager-border)", color: "var(--pager-text)", textTransform: "none" }}
                 >
                   New Folder
                 </Button>
@@ -1081,15 +1096,15 @@ export default function CodeSpacePage() {
             sx={{
               px: 2,
               py: 0.5,
-              bgcolor: "#202c33",
-              borderTop: "1px solid #222e35",
+              bgcolor: "var(--pager-surface)",
+              borderTop: "1px solid var(--pager-border)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               flexWrap: "wrap",
               gap: 2,
               fontSize: "0.75rem",
-              color: "#8696a0",
+              color: "var(--pager-muted)",
             }}
           >
             <Box sx={{ display: "flex", gap: 2 }}>
@@ -1103,13 +1118,13 @@ export default function CodeSpacePage() {
                 <span>Wrap</span>
                 <Switch size="small" checked={wrapLines} onChange={(e) => setWrapLines(e.target.checked)} />
               </Box>
-              <Button size="small" onClick={() => setUseTabs((p) => !p)} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setUseTabs((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
                 Tab: {useTabs ? "Tab" : `${tabSize} Spaces`}
               </Button>
-              <Button size="small" onClick={() => setTabSize((p) => (p === 2 ? 4 : 2))} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setTabSize((p) => (p === 2 ? 4 : 2))} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
                 Size: {tabSize}
               </Button>
-              <Button size="small" onClick={() => setAutoIndent((p) => !p)} sx={{ color: "#8696a0", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setAutoIndent((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
                 AutoIndent: {autoIndent ? "On" : "Off"}
               </Button>
             </Box>
@@ -1161,7 +1176,7 @@ export default function CodeSpacePage() {
             {versions.map((v) => (
               <ListItemButton key={v.id} selected={previewVersion?.id === v.id} onClick={() => setPreviewVersion(v)}>
                 <Box>
-                  <Typography variant="body2">v{v.version} — {v.byName}</Typography>
+                  <Typography variant="body2">Version {v.version} by {v.byName}</Typography>
                   <Typography variant="caption" color="text.secondary">
                     {new Date(v.ts).toLocaleString()}
                   </Typography>
@@ -1172,7 +1187,7 @@ export default function CodeSpacePage() {
           <Box sx={{ flex: 1, overflow: "auto" }}>
             {previewVersion ? (
               <>
-                <pre style={{ fontFamily: "monospace", fontSize: 12, whiteSpace: "pre", margin: 0 }}>
+                <pre style={{ fontFamily: "var(--font-code), monospace", fontSize: 14, whiteSpace: "pre", margin: 0 }}>
                   {previewVersion.content}
                 </pre>
                 {canEdit && (
@@ -1217,9 +1232,9 @@ export default function CodeSpacePage() {
         onClose={() => setNewSpaceOpen(false)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+        PaperProps={{ sx: { bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", border: "1px solid var(--pager-border)", borderRadius: 3 } }}
       >
-        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid var(--pager-border)", pb: 1.5 }}>
           Create Code Space
         </DialogTitle>
         <DialogContent sx={{ pt: "16px !important" }}>
@@ -1247,18 +1262,18 @@ export default function CodeSpacePage() {
             }}
             fullWidth
             sx={{
-              "& .MuiOutlinedInput-root": { bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" } },
-              "& .MuiInputLabel-root": { color: "#8696a0" },
+              "& .MuiOutlinedInput-root": { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& fieldset": { borderColor: "var(--pager-border)" } },
+              "& .MuiInputLabel-root": { color: "var(--pager-muted)" },
             }}
           />
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
-          <Button onClick={() => setNewSpaceOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid var(--pager-border)" }}>
+          <Button onClick={() => setNewSpaceOpen(false)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Cancel
           </Button>
           <Button
             variant="contained"
-            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
+            sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#78e3c5" } }}
             onClick={async () => {
               try {
                 const created = await chatFetch<CodeSpace>(
@@ -1288,9 +1303,9 @@ export default function CodeSpacePage() {
         maxWidth="xs"
         PaperProps={{
           sx: {
-            bgcolor: "#111b21",
-            color: "#e9edef",
-            border: "1px solid #222e35",
+            bgcolor: "var(--pager-surface-raised)",
+            color: "var(--pager-text)",
+            border: "1px solid var(--pager-border)",
             borderRadius: 3,
           },
         }}
@@ -1306,14 +1321,14 @@ export default function CodeSpacePage() {
             onChange={(e) => setNewNodeName(e.target.value)}
             fullWidth
             sx={{
-              bgcolor: "#202c33",
+              bgcolor: "var(--pager-surface)",
               borderRadius: 2,
-              "& fieldset": { borderColor: "#2a3942" },
-              input: { color: "#e9edef", fontFamily: "monospace" },
+              "& fieldset": { borderColor: "var(--pager-border)" },
+              input: { color: "var(--pager-text)", fontFamily: "var(--font-code), monospace" },
             }}
           />
           {newNodeOpen?.type === "file" && (
-            <Box sx={{ display: "flex", bgcolor: "#202c33", p: 0.5, borderRadius: 2, gap: 0.5 }}>
+            <Box sx={{ display: "flex", bgcolor: "var(--pager-surface)", p: 0.5, borderRadius: 2, gap: 0.5 }}>
               {(["code", "prompt", "note"] as CodeNodeKind[]).map((k) => (
                 <Button
                   key={k}
@@ -1324,10 +1339,10 @@ export default function CodeSpacePage() {
                     textTransform: "capitalize",
                     borderRadius: 1.5,
                     fontSize: "0.8rem",
-                    bgcolor: newNodeKind === k ? "#00a884" : "transparent",
-                    color: newNodeKind === k ? "#111b21" : "#8696a0",
+                    bgcolor: newNodeKind === k ? "var(--pager-accent)" : "transparent",
+                    color: newNodeKind === k ? "var(--pager-surface-raised)" : "var(--pager-muted)",
                     fontWeight: newNodeKind === k ? 700 : 500,
-                    "&:hover": { bgcolor: newNodeKind === k ? "#00a884" : "#2a3942" },
+                    "&:hover": { bgcolor: newNodeKind === k ? "var(--pager-accent)" : "var(--pager-border)" },
                   }}
                 >
                   {k}
@@ -1337,18 +1352,18 @@ export default function CodeSpacePage() {
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setNewNodeOpen(null)} sx={{ color: "#8696a0", textTransform: "none" }}>
+          <Button onClick={() => setNewNodeOpen(null)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Cancel
           </Button>
           <Button
             variant="contained"
             sx={{
-              bgcolor: "#00a884",
-              color: "#111b21",
+              bgcolor: "var(--pager-accent)",
+              color: "var(--pager-surface-raised)",
               fontWeight: 700,
               textTransform: "none",
               borderRadius: 2,
-              "&:hover": { bgcolor: "#06cf9c" },
+              "&:hover": { bgcolor: "#78e3c5" },
             }}
             onClick={async () => {
               if (!activeSpaceId || !newNodeOpen) return;
@@ -1387,9 +1402,9 @@ export default function CodeSpacePage() {
         onClose={() => setMembersOpen(false)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+        PaperProps={{ sx: { bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", border: "1px solid var(--pager-border)", borderRadius: 3 } }}
       >
-        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid #222e35", pb: 1.5 }}>
+        <DialogTitle sx={{ fontWeight: 700, borderBottom: "1px solid var(--pager-border)", pb: 1.5 }}>
           Manage Space Members
         </DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "16px !important" }}>
@@ -1401,20 +1416,20 @@ export default function CodeSpacePage() {
             placeholder="e.g. 3323"
             fullWidth
             sx={{
-              "& .MuiOutlinedInput-root": { bgcolor: "#202c33", color: "#e9edef", "& fieldset": { borderColor: "#2a3942" } },
-              "& .MuiInputLabel-root": { color: "#8696a0" },
+              "& .MuiOutlinedInput-root": { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& fieldset": { borderColor: "var(--pager-border)" } },
+              "& .MuiInputLabel-root": { color: "var(--pager-muted)" },
             }}
           />
           <Select
             size="small"
             value={memberRole}
             onChange={(e) => setMemberRole(e.target.value as CodeRole)}
-            MenuProps={{ PaperProps: { sx: { bgcolor: "#233138", color: "#e9edef", border: "1px solid #2a3942" } } }}
+            MenuProps={{ PaperProps: { sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" } } }}
             sx={{
-              bgcolor: "#202c33",
-              color: "#e9edef",
-              "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a3942" },
-              "& .MuiSvgIcon-root": { color: "#8696a0" },
+              bgcolor: "var(--pager-surface)",
+              color: "var(--pager-text)",
+              "& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--pager-border)" },
+              "& .MuiSvgIcon-root": { color: "var(--pager-muted)" },
             }}
           >
             <MenuItem value="editor">Editor</MenuItem>
@@ -1423,17 +1438,17 @@ export default function CodeSpacePage() {
           </Select>
 
           {activeSpace?.members && activeSpace.members.length > 0 && (
-            <Box sx={{ borderTop: "1px solid #222e35", pt: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
-              <Typography variant="caption" fontWeight={700} color="#8696a0">
+            <Box sx={{ borderTop: "1px solid var(--pager-border)", pt: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
+              <Typography variant="caption" fontWeight={700} color="var(--pager-muted)">
                 Current Members ({activeSpace.members.length})
               </Typography>
               {activeSpace.members.map((m) => (
-                <Box key={m.userId} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", bgcolor: "#202c33", px: 1.5, py: 0.75, borderRadius: 1.5 }}>
+                <Box key={m.userId} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", bgcolor: "var(--pager-surface)", px: 1.5, py: 0.75, borderRadius: 1.5 }}>
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="body2" noWrap sx={{ color: "#e9edef", fontWeight: 500 }}>
+                    <Typography variant="body2" noWrap sx={{ color: "var(--pager-text)", fontWeight: 500 }}>
                       {m.name || m.userId}{m.guestCode ? ` (${m.guestCode})` : ""}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: "#00a884", textTransform: "capitalize" }}>
+                    <Typography variant="caption" sx={{ color: "var(--pager-accent)", textTransform: "capitalize" }}>
                       {m.role}
                     </Typography>
                   </Box>
@@ -1461,13 +1476,13 @@ export default function CodeSpacePage() {
             </Box>
           )}
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid #222e35" }}>
-          <Button onClick={() => setMembersOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+        <DialogActions sx={{ px: 3, pb: 2, pt: 1, borderTop: "1px solid var(--pager-border)" }}>
+          <Button onClick={() => setMembersOpen(false)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Close
           </Button>
           <Button
             variant="contained"
-            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#06cf9c" } }}
+            sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#78e3c5" } }}
             onClick={async () => {
               if (!activeSpaceId || !memberUserId.trim()) return;
               try {
@@ -1497,7 +1512,7 @@ export default function CodeSpacePage() {
         onClose={() => setJoinSpaceOpen(false)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { bgcolor: "#111b21", color: "#e9edef", border: "1px solid #222e35", borderRadius: 3 } }}
+        PaperProps={{ sx: { bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", border: "1px solid var(--pager-border)", borderRadius: 3 } }}
       >
         <DialogTitle sx={{ fontWeight: "bold" }}>Join Code Space</DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
@@ -1507,16 +1522,16 @@ export default function CodeSpacePage() {
             value={joinSpaceCode}
             onChange={(e) => setJoinSpaceCode(e.target.value)}
             fullWidth
-            sx={{ bgcolor: "#202c33", borderRadius: 2, "& fieldset": { borderColor: "#2a3942" }, input: { color: "#e9edef", fontFamily: "monospace" } }}
+            sx={{ bgcolor: "var(--pager-surface)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" }, input: { color: "var(--pager-text)", fontFamily: "var(--font-code), monospace" } }}
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setJoinSpaceOpen(false)} sx={{ color: "#8696a0", textTransform: "none" }}>
+          <Button onClick={() => setJoinSpaceOpen(false)} sx={{ color: "var(--pager-muted)", textTransform: "none" }}>
             Cancel
           </Button>
           <Button
             variant="contained"
-            sx={{ bgcolor: "#00a884", color: "#111b21", fontWeight: 700, textTransform: "none", borderRadius: 2 }}
+            sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", fontWeight: 700, textTransform: "none", borderRadius: 2 }}
             onClick={async () => {
               try {
                 const joined = await chatFetch<CodeSpace>(
