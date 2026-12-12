@@ -277,7 +277,7 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
               Pager<span style={{ color: "#00a884" }}>.</span>
             </Typography>
             <Typography variant="caption" color="#8696a0">
-              {subtitle || "Encrypted chat & Code Space"}
+              {subtitle || "Guest chat & Code Space"}
             </Typography>
           </Box>
         </Box>
