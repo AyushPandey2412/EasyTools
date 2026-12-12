@@ -755,7 +755,7 @@ export default function WhatsAppChatPage() {
       >
         {/* User Header */}
         <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, bgcolor: "var(--pager-surface)" }}>
-          <PagerLogo variant="mark" height={28} priority />
+          <PagerLogo variant="horizontal" height={40} priority />
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Tooltip title="Code Space">
             <IconButton component={Link} href="/chat/code" aria-label="Open Code Space" sx={{ color: "var(--pager-accent)", width: 40, height: 40 }}>
@@ -956,10 +956,7 @@ export default function WhatsAppChatPage() {
       >
         {!activeRoom ? (
           <Box sx={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", p: 4 }}>
-            <Box sx={{ mb: 2 }}><PagerLogo variant="mark" height={32} /></Box>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>
-              Pager
-            </Typography>
+            <Box sx={{ mb: 2 }}><PagerLogo variant="horizontal" height={56} /></Box>
             <Typography variant="body2" color="var(--pager-muted)" textAlign="center" maxWidth={420}>
               Select a chat, or create or join a room to start talking.
             </Typography>

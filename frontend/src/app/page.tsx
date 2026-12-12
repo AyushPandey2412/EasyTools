@@ -50,7 +50,7 @@ export default function Home() {
           <p className={styles.guestNote}>Guest access is available now. Phone sign in is currently disabled.</p>
         </div>
         <div className={styles.thread} aria-label="Pager workflow: a room conversation connects to a Code Space file">
-          <div className={styles.threadHeading}><span className={styles.threadMark} aria-hidden="true">P</span><span>One shared thread</span></div>
+            <div className={styles.threadHeading}><PagerLogo variant="mark" height={30} /><span>One shared thread</span></div>
           <div className={styles.threadSteps}>
             <div className={styles.threadItem}><span className={styles.threadNode} aria-hidden="true" /><div><small>ROOM</small><strong>Discuss the task</strong><p>Messages, images, and files stay with the conversation.</p></div></div>
             <div className={styles.threadItem}><span className={styles.threadNode} aria-hidden="true" /><div><small>HANDOFF</small><strong>Open Code Space</strong><p>A shared workspace can be linked to the room.</p></div></div>

@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   title: { default: "Pager | Guest Chat and Collaborative Code Space", template: "%s | Pager" },
   description: "Chat as a guest, share room codes and files, and collaborate in Code Space from your browser.",
   applicationName: "Pager",
+  keywords: ["Pager chat", "guest chat", "chat room with code", "shared code space", "collaborative code editor", "share files in chat"],
+  authors: [{ name: "Pager" }],
   icons: {
     icon: [
       { url: "/branding/pager-favicon.svg", type: "image/svg+xml" },
@@ -32,6 +34,7 @@ export const metadata: Metadata = {
     description: "Guest rooms, file messages, and collaborative Code Space in your browser.",
   },
   twitter: { card: "summary_large_image", title: "Pager | Guest Chat and Collaborative Code Space" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
 };
 
 export default function RootLayout({
