@@ -40,6 +40,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ArchiveIcon from "@mui/icons-material/Archive";
 import MenuIcon from "@mui/icons-material/Menu";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import PeopleIcon from "@mui/icons-material/People";
 import ShareIcon from "@mui/icons-material/Share";
 import GroupAddIcon from "@mui/icons-material/GroupAdd";
@@ -48,6 +49,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { chatFetch } from "@/features/chat/api";
 import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
 import { PagerLogo } from "@/components/chat/PagerLogo";
+import { useVisibleViewport } from "@/features/chat/useVisibleViewport";
 import {
   detectLanguage,
   downloadTextFile,
@@ -120,6 +122,7 @@ const LANG_TO_EXT: Record<string, string> = {
 };
 
 export default function CodeSpacePage() {
+  useVisibleViewport();
   const [token, setToken] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [spaces, setSpaces] = useState<CodeSpace[]>([]);
@@ -149,6 +152,7 @@ export default function CodeSpacePage() {
   const [conflictNode, setConflictNode] = useState<CodeNode | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [mobileEditorSettingsOpen, setMobileEditorSettingsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -461,20 +465,18 @@ export default function CodeSpacePage() {
   if (!token) {
     return (
       <PagerLoginScreen
-        subtitle="Sign in to open Code Space"
-        onAuthenticated={(newToken) => {
-          setToken(newToken);
-          window.location.reload();
+        onAuthenticated={() => {
+          window.location.assign("/chat");
         }}
       />
     );
   }
 
   const sidebarContent = (
-    <Box sx={{ width: { xs: "min(290px, 88vw)", md: 290 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)" }}>
+    <Box sx={{ width: { xs: "100vw", md: 290 }, height: "100%", display: "flex", flexDirection: "column", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)" }}>
       <Box sx={{ p: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "var(--pager-surface)" }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <IconButton component={Link} href="/chat" size="small" color="inherit">
+          <IconButton component={Link} href="/chat" size="small" color="inherit" aria-label="Back to chats">
             <ArrowBackIcon fontSize="small" />
           </IconButton>
           <PagerLogo variant="mark" height={28} />
@@ -493,6 +495,9 @@ export default function CodeSpacePage() {
               <AddIcon />
             </IconButton>
           </Tooltip>
+          <IconButton size="small" color="inherit" aria-label="Close explorer" onClick={() => setMobileDrawerOpen(false)} sx={{ display: { xs: "inline-flex", md: "none" } }}>
+            <ChevronLeftIcon />
+          </IconButton>
         </Box>
       </Box>
 
@@ -512,6 +517,7 @@ export default function CodeSpacePage() {
             setActiveSpaceId(e.target.value);
             setActiveFileId(null);
             setDirty(false);
+            setMobileDrawerOpen(false);
           }}
           MenuProps={{
             PaperProps: {
@@ -634,22 +640,22 @@ export default function CodeSpacePage() {
     (activeFile ? detectLanguage(activeFile.name, draftContent, activeFile.kind) : "plaintext");
 
   return (
-    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "var(--pager-bg)", color: "var(--pager-text)", overflow: "hidden" }}>
+    <Box sx={{ height: { xs: "var(--pager-visible-height, 100dvh)", md: "100dvh" }, position: { xs: "fixed", md: "static" }, inset: { xs: 0, md: "auto" }, top: { xs: "var(--pager-visible-top, 0px)", md: "auto" }, width: "100%", minHeight: 0, display: "flex", bgcolor: "var(--pager-bg)", color: "var(--pager-text)", overflow: "hidden" }}>
       {/* Desktop Sidebar */}
       {!sidebarCollapsed && (
         <Box sx={{ display: { xs: "none", md: "block" }, borderRight: "1px solid var(--pager-border)" }}>{sidebarContent}</Box>
       )}
 
       {/* Mobile Drawer */}
-      <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)} sx={{ display: { md: "none" }, "& .MuiDrawer-paper": { width: "min(290px, 88vw)" } }}>
+      <Drawer open={mobileDrawerOpen} onClose={() => setMobileDrawerOpen(false)} sx={{ display: { md: "none" }, "& .MuiDrawer-paper": { width: "100vw", maxWidth: "100vw" } }}>
         {sidebarContent}
       </Drawer>
 
       {/* Main Editor / Viewer Area */}
       <Box sx={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 }}>
         {/* Top Bar */}
-        <Box sx={{ p: { xs: 0.75, md: 1 }, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+        <Box sx={{ p: { xs: 0.75, md: 1 }, bgcolor: "var(--pager-surface)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: { xs: "nowrap", md: "wrap" }, gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, flex: { xs: 1, md: "initial" } }}>
             <IconButton sx={{ display: { md: "none" }, color: "inherit" }} onClick={() => setMobileDrawerOpen(true)}>
               <MenuIcon />
             </IconButton>
@@ -660,12 +666,12 @@ export default function CodeSpacePage() {
             </Tooltip>
             {activeFile ? (
               <>
-                <Typography variant="subtitle1" fontFamily="var(--font-code), monospace" fontWeight="bold" noWrap sx={{ maxWidth: { xs: "55vw", md: "none" } }}>
+                <Typography variant="subtitle1" fontFamily="var(--font-code), monospace" fontWeight="bold" noWrap sx={{ minWidth: 0, maxWidth: { xs: "100%", md: "none" } }}>
                   {activeFile.name}
                 </Typography>
-                <Chip size="small" label={dirty ? "Unsaved" : "Saved"} color={dirty ? "warning" : "default"} sx={{ height: 24, display: { xs: dirty ? "inline-flex" : "none", sm: "inline-flex" } }} />
+                <Chip size="small" label={dirty ? "Unsaved" : "Saved"} color={dirty ? "warning" : "default"} sx={{ height: 24, display: { xs: "none", sm: "inline-flex" } }} />
                 {activeSpace && <Chip size="small" label={`${activeSpace.myRole} access`} sx={{ height: 24, textTransform: "capitalize", display: { xs: "none", md: "inline-flex" } }} />}
-                {presenceMsg && <Chip size="small" label={presenceMsg} color="info" sx={{ height: 20 }} />}
+                {presenceMsg && <Chip size="small" label={presenceMsg} color="info" sx={{ height: 20, display: { xs: "none", md: "inline-flex" } }} />}
               </>
             ) : (
               <Typography variant="subtitle1" color="var(--pager-muted)">
@@ -675,16 +681,16 @@ export default function CodeSpacePage() {
           </Box>
 
           {activeFile && (
-            <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", gap: 1, ml: "auto" }}>
-              {canEdit && <Button size="small" variant="contained" startIcon={<SaveIcon />} disabled={!dirty} onClick={() => handleSave(false)} sx={{ bgcolor: "var(--pager-accent)", color: "var(--pager-surface-raised)", textTransform: "none", minHeight: 40, "&.Mui-disabled": { bgcolor: "var(--pager-border)", color: "var(--pager-muted)" } }}>Save</Button>}
-              <Button size="small" onClick={() => setMobileToolsOpen(true)} aria-expanded={mobileToolsOpen} sx={{ color: "var(--pager-text)", textTransform: "none", minHeight: 40 }}>File options</Button>
+            <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+              {canEdit && <IconButton aria-label="Save file" disabled={!dirty} onClick={() => handleSave(false)} sx={{ color: "var(--pager-accent)", width: 40, height: 40 }}><SaveIcon /></IconButton>}
+              <IconButton aria-label="File options" onClick={() => setMobileToolsOpen(true)} aria-expanded={mobileToolsOpen} sx={{ color: "var(--pager-text)", width: 40, height: 40 }}><MoreVertIcon /></IconButton>
             </Box>
           )}
 
           {activeFile && (
             <>
-            {mobileToolsOpen && <Box onClick={() => setMobileToolsOpen(false)} sx={{ display: { xs: "block", md: "none" }, position: "fixed", inset: 0, bgcolor: "rgba(0,0,0,.55)", zIndex: 1299 }} />}
-            <Box role={mobileToolsOpen ? "dialog" : undefined} aria-label={mobileToolsOpen ? "File options" : undefined} onKeyDown={(event) => { if (event.key === "Escape") setMobileToolsOpen(false); }} sx={{ display: { xs: mobileToolsOpen ? "flex" : "none", md: "flex" }, alignItems: "center", gap: 1, width: { xs: "100%", md: "auto" }, flexWrap: { xs: "wrap", md: "nowrap" }, p: { xs: 2, md: 0 }, position: { xs: "fixed", md: "static" }, bottom: 0, left: 0, right: 0, maxHeight: { xs: "70dvh", md: "none" }, overflowY: { xs: "auto", md: "visible" }, bgcolor: { xs: "var(--pager-surface)", md: "transparent" }, borderTop: { xs: "1px solid var(--pager-border)", md: "none" }, zIndex: { xs: 1300, md: "auto" }, "& > *": { flexShrink: 0 } }}>
+            {mobileToolsOpen && <Box onClick={() => setMobileToolsOpen(false)} sx={{ display: { xs: "block", md: "none" }, position: "absolute", inset: 0, bgcolor: "rgba(0,0,0,.55)", zIndex: 1299 }} />}
+            <Box role={mobileToolsOpen ? "dialog" : undefined} aria-label={mobileToolsOpen ? "File options" : undefined} onKeyDown={(event) => { if (event.key === "Escape") setMobileToolsOpen(false); }} sx={{ display: { xs: mobileToolsOpen ? "flex" : "none", md: "flex" }, alignItems: "center", gap: 1, width: { xs: "100%", md: "auto" }, flexWrap: { xs: "wrap", md: "nowrap" }, p: { xs: 2, md: 0 }, position: { xs: "absolute", md: "static" }, bottom: 0, left: 0, right: 0, maxHeight: { xs: "70%", md: "none" }, overflowY: { xs: "auto", md: "visible" }, bgcolor: { xs: "var(--pager-surface)", md: "transparent" }, borderTop: { xs: "1px solid var(--pager-border)", md: "none" }, zIndex: { xs: 1300, md: "auto" }, "& > *": { flexShrink: 0 } }}>
               <Box sx={{ display: { xs: "flex", md: "none" }, alignItems: "center", justifyContent: "space-between", width: "100%", mb: 1 }}><Typography fontWeight={700}>File options · {activeSpace?.myRole} access</Typography><Button onClick={() => setMobileToolsOpen(false)} sx={{ color: "var(--pager-text)", textTransform: "none" }}>Close</Button></Box>
               <Select
                 size="small"
@@ -928,7 +934,7 @@ export default function CodeSpacePage() {
                   bgcolor: "var(--pager-bg)",
                   borderRight: "1px solid var(--pager-border)",
                   fontFamily: "var(--font-code), monospace",
-                  fontSize: 14,
+                  fontSize: "var(--pager-code-font-size, 14px)",
                   lineHeight: 1.5,
                   color: "var(--pager-muted)",
                   textAlign: "right",
@@ -954,7 +960,7 @@ export default function CodeSpacePage() {
                     p: "16px",
                     m: 0,
                     fontFamily: "var(--font-code), monospace",
-                    fontSize: 14,
+                    fontSize: "var(--pager-code-font-size, 14px)",
                     lineHeight: 1.5,
                     whiteSpace: wrapLines ? "pre-wrap" : "pre",
                     overflow: "hidden",
@@ -1016,7 +1022,7 @@ export default function CodeSpacePage() {
                     width: "100%",
                     height: "100%",
                     fontFamily: "var(--font-code), monospace",
-                    fontSize: 14,
+                    fontSize: "var(--pager-code-font-size, 14px)",
                     lineHeight: 1.5,
                     whiteSpace: wrapLines ? "pre-wrap" : "pre",
                     overflow: "auto",
@@ -1101,30 +1107,32 @@ export default function CodeSpacePage() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 2,
+              flexDirection: { xs: "column", md: "row" },
+              gap: { xs: 0, md: 2 },
               fontSize: "0.75rem",
               color: "var(--pager-muted)",
             }}
           >
-            <Box sx={{ display: "flex", gap: 2 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 1, md: 2 }, width: { xs: "100%", md: "auto" }, minWidth: 0 }}>
               <span>Ln {stats.line}, Col {stats.col}</span>
-              <span>{stats.indentType}</span>
-              <span>{stats.eol}</span>
-              <span>{stats.chars} chars / {stats.bytes} bytes</span>
+              <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{stats.indentType}</Box>
+              <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>{stats.eol}</Box>
+              <Box component="span" sx={{ ml: { xs: "auto", md: 0 } }}>{stats.chars} chars</Box>
+              <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>/ {stats.bytes} bytes</Box>
+              <Button size="small" aria-expanded={mobileEditorSettingsOpen} onClick={() => setMobileEditorSettingsOpen((open) => !open)} sx={{ display: { xs: "inline-flex", md: "none" }, color: "var(--pager-accent)", minWidth: 0, px: 0.5, textTransform: "none" }}>Settings</Button>
             </Box>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <Box sx={{ display: { xs: mobileEditorSettingsOpen ? "flex" : "none", md: "flex" }, alignItems: "center", justifyContent: { xs: "space-between", md: "flex-start" }, gap: { xs: 0.5, md: 1.5 }, flexWrap: { xs: "wrap", md: "nowrap" }, width: { xs: "100%", md: "auto" }, borderTop: { xs: "1px solid var(--pager-border)", md: "none" }, pt: { xs: 0.5, md: 0 } }}>
               <Box sx={{ display: "flex", alignItems: "center" }}>
                 <span>Wrap</span>
                 <Switch size="small" checked={wrapLines} onChange={(e) => setWrapLines(e.target.checked)} />
               </Box>
-              <Button size="small" onClick={() => setUseTabs((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setUseTabs((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none", whiteSpace: "nowrap" }}>
                 Tab: {useTabs ? "Tab" : `${tabSize} Spaces`}
               </Button>
-              <Button size="small" onClick={() => setTabSize((p) => (p === 2 ? 4 : 2))} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setTabSize((p) => (p === 2 ? 4 : 2))} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none", whiteSpace: "nowrap" }}>
                 Size: {tabSize}
               </Button>
-              <Button size="small" onClick={() => setAutoIndent((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none" }}>
+              <Button size="small" onClick={() => setAutoIndent((p) => !p)} sx={{ color: "var(--pager-muted)", minWidth: 0, textTransform: "none", whiteSpace: "nowrap" }}>
                 AutoIndent: {autoIndent ? "On" : "Off"}
               </Button>
             </Box>
@@ -1170,8 +1178,8 @@ export default function CodeSpacePage() {
       {/* Version History Dialog */}
       <Dialog open={historyOpen} onClose={() => setHistoryOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>Version History (Last 30)</DialogTitle>
-        <DialogContent sx={{ display: "flex", gap: 2, minHeight: 300 }}>
-          <List sx={{ width: 240, borderRight: "1px solid #30363d", overflowY: "auto" }}>
+        <DialogContent sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 2, minHeight: { xs: 0, sm: 300 } }}>
+          <List sx={{ width: { xs: "100%", sm: 240 }, maxHeight: { xs: 140, sm: "none" }, flexShrink: 0, borderRight: { sm: "1px solid #30363d" }, borderBottom: { xs: "1px solid #30363d", sm: "none" }, overflowY: "auto" }}>
             {versions.length === 0 && <Typography variant="body2">No previous versions yet.</Typography>}
             {versions.map((v) => (
               <ListItemButton key={v.id} selected={previewVersion?.id === v.id} onClick={() => setPreviewVersion(v)}>
@@ -1184,7 +1192,7 @@ export default function CodeSpacePage() {
               </ListItemButton>
             ))}
           </List>
-          <Box sx={{ flex: 1, overflow: "auto" }}>
+          <Box sx={{ flex: 1, minWidth: 0, minHeight: { xs: 120, sm: 0 }, overflow: "auto" }}>
             {previewVersion ? (
               <>
                 <pre style={{ fontFamily: "var(--font-code), monospace", fontSize: 14, whiteSpace: "pre", margin: 0 }}>

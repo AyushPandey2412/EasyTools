@@ -10,3 +10,38 @@
   --pager-accent: #55d3b0;
   --pager-border: #34474a;
 }
+
+html.pager-app-open,
+html.pager-app-open body {
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.pager-app-open body {
+  touch-action: manipulation;
+}
+
+@media (max-width: 600px) {
+  html.pager-app-open {
+    --pager-code-font-size: 16px;
+  }
+  html.pager-app-open input:not([type="file"]),
+  html.pager-app-open textarea {
+    font-size: 16px !important;
+  }
+  .MuiDialog-root {
+    top: var(--pager-visible-top, 0px);
+    bottom: auto;
+    height: var(--pager-visible-height, 100dvh);
+  }
+  .MuiDialog-root .MuiDialog-container {
+    height: var(--pager-visible-height, 100dvh);
+    align-items: center;
+  }
+  .MuiDialog-root .MuiDialog-paper {
+    max-height: calc(var(--pager-visible-height, 100dvh) - 24px);
+    max-width: calc(100vw - 24px);
+    margin: 12px;
+  }
+}

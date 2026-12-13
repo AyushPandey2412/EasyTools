@@ -18,7 +18,6 @@ export interface PagerAuthUser {
 
 interface PagerLoginScreenProps {
   onAuthenticated: (token: string, user: PagerAuthUser) => void;
-  subtitle?: string;
 }
 
 export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: string }) {
@@ -26,8 +25,10 @@ export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: str
     <Box
       sx={{
         width: "100%",
-        minHeight: "100vh",
-        position: "relative",
+        height: { xs: "var(--pager-visible-height, 100dvh)", sm: "100vh" },
+        position: { xs: "fixed", sm: "relative" },
+        inset: { xs: 0, sm: "auto" },
+        top: { xs: "var(--pager-visible-top, 0px)", sm: "auto" },
         overflow: "hidden",
         bgcolor: "var(--pager-bg)",
         color: "var(--pager-text)",
@@ -64,7 +65,7 @@ export function PagerLoadingScreen({ label = "Loading Pager..." }: { label?: str
   );
 }
 
-export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreenProps) {
+export function PagerLoginScreen({ onAuthenticated }: PagerLoginScreenProps) {
   const phoneAuthEnabled = process.env.NEXT_PUBLIC_PHONE_AUTH_ENABLED === "true" ||
     (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_PHONE_AUTH_ENABLED !== "false");
   const [authTab, setAuthTab] = useState<"guest" | "phone" | "recover">("guest");
@@ -152,76 +153,45 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
     <Box
       sx={{
         width: "100%",
-        minHeight: "100vh",
-        position: "relative",
-        overflow: "hidden",
-        bgcolor: "var(--pager-bg)",
+        height: { xs: "var(--pager-visible-height, 100dvh)", sm: "100vh" },
+        position: { xs: "fixed", sm: "relative" },
+        inset: { xs: 0, sm: "auto" },
+        top: { xs: "var(--pager-visible-top, 0px)", sm: "auto" },
+        overflowX: "hidden",
+        overflowY: "auto",
+        bgcolor: "#0d1719",
         color: "var(--pager-text)",
         display: "flex",
         alignItems: "center",
-        justifyContent: "center",
-        p: 2,
-        "@keyframes pagerFadeUp": {
-          from: { opacity: 0, transform: "translateY(16px)" },
-          to: { opacity: 1, transform: "translateY(0)" },
-        },
+        justifyContent: "flex-start",
+        p: { xs: 3, sm: 5 },
       }}
     >
-      {/* Main Card */}
       <Box
         sx={{
-          position: "relative",
-          zIndex: 1,
           width: "100%",
-          maxWidth: 440,
-          bgcolor: "var(--pager-surface)",
-          border: "1px solid var(--pager-border)",
-          borderRadius: 4,
-          p: { xs: 3, sm: 4 },
-          boxShadow: "0 16px 40px rgba(0,0,0,0.25)",
-          animation: "pagerFadeUp 0.45s ease-out",
+          maxWidth: 1040,
+          minWidth: 0,
+          my: "auto",
+          flexShrink: 0,
+          mx: "auto",
+          display: "grid",
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 420px) minmax(0, 1fr)" },
+          gap: { md: 10 },
+          alignItems: "center",
         }}
       >
-        {/* Header / Brand */}
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5, mb: 3 }}>
-          <PagerLogo variant="horizontal" height={64} priority />
-          <Typography variant="caption" color="var(--pager-muted)">
-            {subtitle || "Guest chat & Code Space"}
+        <Box sx={{ width: "100%", maxWidth: 420, minWidth: 0 }}>
+          <PagerLogo variant="horizontal" height={58} priority />
+          <Typography sx={{ color: "var(--pager-accent)", fontSize: 12, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", mt: 5, mb: 1.5 }}>
+            {authTab === "guest" ? "WELCOME TO PAGER" : authTab === "recover" ? "WELCOME BACK" : "SIGN IN"}
           </Typography>
-        </Box>
-
-        {/* Mode Tabs */}
-        <Box sx={{ display: "flex", bgcolor: "var(--pager-surface)", p: 0.5, borderRadius: 2.5, gap: 0.5, mb: 2.5 }}>
-          {(
-            [
-              { id: "guest", label: "Quick Guest" },
-              { id: "phone", label: "Phone + OTP" },
-              { id: "recover", label: "Recover Code" },
-            ] as const
-          ).filter((t) => phoneAuthEnabled || t.id !== "phone").map((t) => (
-            <Button
-              key={t.id}
-              fullWidth
-              size="small"
-              onClick={() => {
-                setAuthTab(t.id);
-                setError(null);
-              }}
-              sx={{
-                borderRadius: 2,
-                textTransform: "none",
-                fontSize: "0.8rem",
-                fontWeight: authTab === t.id ? 700 : 500,
-                bgcolor: authTab === t.id ? "var(--pager-accent)" : "transparent",
-                color: authTab === t.id ? "var(--pager-surface-raised)" : "var(--pager-muted)",
-                transition: "all 0.2s",
-                "&:hover": { bgcolor: authTab === t.id ? "#78e3c5" : "rgba(255,255,255,0.04)" },
-              }}
-            >
-              {t.label}
-            </Button>
-          ))}
-        </Box>
+          <Typography component="h1" sx={{ fontFamily: "var(--font-archivo), sans-serif", fontSize: { xs: "clamp(2.4rem, 10vw, 3.5rem)", md: "3.5rem" }, fontWeight: 700, letterSpacing: "-0.055em", lineHeight: 1.04, mb: 2 }}>
+            {authTab === "guest" ? "Start a conversation." : authTab === "recover" ? "Pick up where you left off." : "Sign in to Pager."}
+          </Typography>
+          <Typography sx={{ color: "var(--pager-muted)", fontSize: { xs: 16, md: 17 }, lineHeight: 1.55, mb: 4 }}>
+            {authTab === "guest" ? "Choose a name. You can invite others after you enter." : authTab === "recover" ? "Enter your recovery code to return to your guest account." : "Use your phone number to return to your chats."}
+          </Typography>
 
         {error && (
           <Alert severity="error" sx={{ mb: 2, bgcolor: "#2a161b", color: "#f15c6d", border: "1px solid #f15c6d44" }}>
@@ -237,15 +207,14 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
         {authTab === "guest" && (
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <TextField
-              label="Your Display Name"
-              size="small"
+              label="Your name"
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleGuestLogin()}
-              placeholder="e.g. Ayush"
+              placeholder="What should people call you?"
               fullWidth
               sx={{
-                "& .MuiOutlinedInput-root": { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& fieldset": { borderColor: "var(--pager-border)" } },
+                "& .MuiOutlinedInput-root": { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", borderRadius: 2, "& fieldset": { borderColor: "var(--pager-border)" } },
                 "& .MuiInputLabel-root": { color: "var(--pager-muted)" },
               }}
             />
@@ -258,13 +227,14 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
                 bgcolor: "var(--pager-accent)",
                 color: "var(--pager-surface-raised)",
                 fontWeight: 700,
-                py: 1.1,
-                borderRadius: 2.5,
+                py: 1.5,
+                borderRadius: 2,
                 textTransform: "none",
+                fontSize: 16,
                 "&:hover": { bgcolor: "#78e3c5" },
               }}
             >
-              {loading ? "Starting..." : "Continue as Guest"}
+              {loading ? "Starting..." : "Start chatting"}
             </Button>
           </Box>
         )}
@@ -365,6 +335,39 @@ export function PagerLoginScreen({ onAuthenticated, subtitle }: PagerLoginScreen
             </Button>
           </Box>
         )}
+          <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 2, mt: 3 }}>
+            {authTab !== "guest" && (
+              <Button onClick={() => { setAuthTab("guest"); setError(null); }} sx={{ color: "var(--pager-accent)", textTransform: "none", px: 0, fontWeight: 700 }}>Continue as guest</Button>
+            )}
+            {authTab !== "recover" && (
+              <Button onClick={() => { setAuthTab("recover"); setError(null); }} sx={{ color: "var(--pager-accent)", textTransform: "none", px: 0, fontWeight: 700 }}>Recover account</Button>
+            )}
+            {phoneAuthEnabled && authTab !== "phone" && (
+              <Button onClick={() => { setAuthTab("phone"); setError(null); }} sx={{ color: "var(--pager-accent)", textTransform: "none", px: 0, fontWeight: 700 }}>Phone sign-in</Button>
+            )}
+          </Box>
+          {!phoneAuthEnabled && <Typography sx={{ color: "var(--pager-muted)", fontSize: 12, mt: 1 }}>Phone sign-in is coming soon.</Typography>}
+        </Box>
+
+        <Box aria-label="How Pager works" sx={{ display: { xs: "none", md: "block" }, borderLeft: "1px solid var(--pager-border)", pl: 6, py: 1, maxWidth: 480 }}>
+          <Typography sx={{ color: "var(--pager-accent)", fontSize: 12, fontWeight: 700, letterSpacing: "0.13em", mb: 1.5 }}>HOW PAGER WORKS</Typography>
+          <Typography component="h2" sx={{ fontFamily: "var(--font-archivo), sans-serif", fontSize: 32, fontWeight: 700, letterSpacing: "-0.04em", lineHeight: 1.15, mb: 4 }}>
+            A conversation can become shared work.
+          </Typography>
+          {[
+            { number: "01", title: "Enter as a guest", detail: "Choose a name and start without setting up an account." },
+            { number: "02", title: "Bring people into a room", detail: "Share a room code to chat and exchange files." },
+            { number: "03", title: "Work on shared files", detail: "After chatting, use Code Space for drafts and code when you need more room." },
+          ].map((step) => (
+            <Box key={step.number} sx={{ display: "grid", gridTemplateColumns: "36px minmax(0, 1fr)", gap: 2, py: 2.25, borderTop: "1px solid var(--pager-border)" }}>
+              <Typography sx={{ color: "var(--pager-accent)", fontFamily: "var(--font-code), monospace", fontSize: 13, fontWeight: 700 }}>{step.number}</Typography>
+              <Box>
+                <Typography sx={{ fontWeight: 700, mb: 0.5 }}>{step.title}</Typography>
+                <Typography sx={{ color: "var(--pager-muted)", fontSize: 14, lineHeight: 1.5 }}>{step.detail}</Typography>
+              </Box>
+            </Box>
+          ))}
+        </Box>
       </Box>
     </Box>
   );

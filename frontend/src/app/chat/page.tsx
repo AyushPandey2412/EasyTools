@@ -58,6 +58,7 @@ import { decryptText, deriveKeyFromCode, encryptText, generateRoomKeyString } fr
 import { CodeMessageCard } from "@/components/chat/CodeMessageCard";
 import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
 import { PagerLogo } from "@/components/chat/PagerLogo";
+import { useVisibleViewport } from "@/features/chat/useVisibleViewport";
 import { detectLanguage, SUPPORTED_LANGUAGES } from "@/features/chat/codeUtils";
 
 interface ChatUser {
@@ -147,6 +148,7 @@ function playNotificationSound() {
 }
 
 export default function WhatsAppChatPage() {
+  useVisibleViewport();
   // Auth & Session
   const [token, setToken] = useState<string | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -739,7 +741,7 @@ export default function WhatsAppChatPage() {
   // Render WhatsApp Web 2-Pane Layout
   // ==========================================================================
   return (
-    <Box sx={{ height: "100dvh", minHeight: 0, display: "flex", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", overflow: "hidden" }}>
+    <Box sx={{ height: { xs: "var(--pager-visible-height, 100dvh)", md: "100dvh" }, position: { xs: "fixed", md: "static" }, inset: { xs: 0, md: "auto" }, top: { xs: "var(--pager-visible-top, 0px)", md: "auto" }, width: "100%", minHeight: 0, display: "flex", bgcolor: "var(--pager-surface-raised)", color: "var(--pager-text)", overflow: "hidden" }}>
       {/* LEFT PANE: Chat List */}
       <Box
         sx={{
@@ -982,11 +984,13 @@ export default function WhatsAppChatPage() {
                   }}
                 >
                   <Typography variant="subtitle1" fontWeight="bold" noWrap>
-                    {activeRoom.name}
+                    {activeRoom.name.replace(/ \(You\)$/, "")}
                   </Typography>
                   <Typography variant="caption" color="var(--pager-muted)" noWrap sx={{ display: "block" }}>
-                    {typingUsers[activeRoom.id] ||
-                      `${activeRoom.members?.length || activeRoom.memberIds.length} participants • Timer: ${activeRoom.disappearingTimer}`}
+                    {typingUsers[activeRoom.id] || (() => {
+                      const count = activeRoom.members?.length || activeRoom.memberIds.length;
+                      return `${count} ${count === 1 ? "participant" : "participants"} • Timer: ${activeRoom.disappearingTimer}`;
+                    })()}
                   </Typography>
                 </Box>
               </Box>
@@ -1861,6 +1865,7 @@ export default function WhatsAppChatPage() {
             color: "var(--pager-text)",
             border: "1px solid var(--pager-border)",
             borderRadius: 3,
+            maxWidth: "calc(100vw - 24px)",
           },
         }}
       >
@@ -1935,17 +1940,24 @@ export default function WhatsAppChatPage() {
             </>
           ) : (
             <>
-              <Select
-                size="small"
-                value={newRoomType}
-                onChange={(e) => setNewRoomType(e.target.value as "group" | "guest_room" | "direct")}
-                MenuProps={{ PaperProps: { sx: { bgcolor: "var(--pager-surface)", color: "var(--pager-text)", border: "1px solid var(--pager-border)" } } }}
-                sx={{ bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "& fieldset": { borderColor: "var(--pager-border)" }, "& .MuiSvgIcon-root": { color: "var(--pager-muted)" } }}
-              >
-                <MenuItem value="guest_room">Shareable Guest Room (secure code)</MenuItem>
-                {me?.type !== "guest" && <MenuItem value="group">Group Chat</MenuItem>}
-                <MenuItem value="direct">1-on-1 Direct Chat</MenuItem>
-              </Select>
+              <Box role="group" aria-label="Room type" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1 }}>
+                {([
+                  { value: "guest_room", label: "Shareable Guest Room", detail: "Join with a secure code" },
+                  ...(me?.type !== "guest" ? [{ value: "group", label: "Group Chat", detail: "Chat with your group" }] : []),
+                  { value: "direct", label: "1-on-1 Direct Chat", detail: "Message one person" },
+                ] as const).map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={newRoomType === option.value}
+                    onClick={() => setNewRoomType(option.value as "group" | "direct" | "guest_room")}
+                    sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, px: 1.5, py: 1, textAlign: "left", textTransform: "none", border: "1px solid", borderColor: newRoomType === option.value ? "var(--pager-accent)" : "var(--pager-border)", bgcolor: "var(--pager-surface)", color: "var(--pager-text)", "&:hover": { bgcolor: "var(--pager-border)" } }}
+                  >
+                    <Box component="span" sx={{ fontWeight: 700, lineHeight: 1.3 }}>{option.label}</Box>
+                    <Box component="span" sx={{ color: "var(--pager-muted)", fontSize: "0.75rem", lineHeight: 1.3 }}>{option.detail}</Box>
+                  </Button>
+                ))}
+              </Box>
               {newRoomType === "direct" ? (
                 <TextField
                   label="Guest Code or Phone Number"
