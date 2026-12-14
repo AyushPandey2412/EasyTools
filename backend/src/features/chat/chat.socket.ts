@@ -4,6 +4,7 @@ import { Server as SocketIOServer } from "socket.io";
 import { env } from "../../config/env.js";
 import { ChatService } from "./chat.service.js";
 import { chatStore, persistStore } from "./chat.store.js";
+import { sendChatPush } from "./chat.push.js";
 import { CodeSpaceService } from "./codeSpace.service.js";
 import type { ChatMessage } from "./chat.types.js";
 
@@ -137,6 +138,8 @@ export function initChatSocket(httpServer: HttpServer): SocketIOServer {
         persistStore();
 
         emitToRoomMembers(room.id, "message:new", msg);
+        const offlineMembers = room.memberIds.filter((memberId) => memberId !== userId && ![...io.sockets.sockets.values()].some((client) => client.data.userId === memberId));
+        void sendChatPush(offlineMembers, room.id, msg.senderName);
       }
     );
 

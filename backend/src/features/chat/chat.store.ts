@@ -5,6 +5,7 @@ import { env } from "../../config/env.js";
 import type { ChatMessage, ChatRoom, ChatUser, CodeNode, CodeSpace, CodeVersion, UserReport } from "./chat.types.js";
 
 interface StoreData {
+  pushSubscriptions: Record<string, { endpoint: string; keys: { p256dh: string; auth: string } }[]>;
   users: Record<string, ChatUser>;
   rooms: Record<string, ChatRoom>;
   messages: Record<string, ChatMessage[]>;
@@ -24,6 +25,7 @@ function loadStore(): StoreData {
       const raw = fs.readFileSync(STORE_FILE, "utf-8");
       const parsed = JSON.parse(raw) as Partial<StoreData>;
       return {
+        pushSubscriptions: parsed.pushSubscriptions || {},
         users: parsed.users || {},
         rooms: parsed.rooms || {},
         messages: parsed.messages || {},
@@ -37,7 +39,7 @@ function loadStore(): StoreData {
   } catch (err) {
     console.error("Failed to load chat store, starting fresh:", err);
   }
-  return { users: {}, rooms: {}, messages: {}, reports: [], otps: {}, spaces: {}, nodes: {}, versions: {} };
+  return { users: {}, rooms: {}, messages: {}, reports: [], otps: {}, spaces: {}, nodes: {}, versions: {}, pushSubscriptions: {} };
 }
 
 export const chatStore: StoreData = loadStore();
@@ -50,6 +52,7 @@ export async function initChatStore(): Promise<void> {
   if (result.rows[0]) {
     const data = result.rows[0].data;
     Object.assign(chatStore, {
+      pushSubscriptions: data.pushSubscriptions || {},
       users: data.users || {}, rooms: data.rooms || {}, messages: data.messages || {},
       reports: data.reports || [], otps: data.otps || {}, spaces: data.spaces || {},
       nodes: data.nodes || {}, versions: data.versions || {},

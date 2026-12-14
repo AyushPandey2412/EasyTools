@@ -6,6 +6,7 @@ import { otpProvider } from "../../../../config/env.js";
 import { getMediaKind, saveUploadedFile } from "../../../../features/chat/chat.adapters.js";
 import { ChatService } from "../../../../features/chat/chat.service.js";
 import { chatStore, loadMedia, persistStore } from "../../../../features/chat/chat.store.js";
+import { getPushPublicKey } from "../../../../features/chat/chat.push.js";
 
 function requireChatAuth(request: FastifyRequest, reply: FastifyReply): string | null {
   const auth = request.headers.authorization;
@@ -23,6 +24,35 @@ function requireChatAuth(request: FastifyRequest, reply: FastifyReply): string |
 }
 
 export const chatRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get("/push/key", async (request, reply) => {
+    if (!requireChatAuth(request, reply)) return;
+    return { success: true, data: { publicKey: getPushPublicKey() } };
+  });
+
+  fastify.post("/push/subscription", async (request, reply) => {
+    const userId = requireChatAuth(request, reply);
+    if (!userId) return;
+    const schema = z.object({ endpoint: z.string().url().max(2048).refine((value) => {
+      const host = new URL(value).hostname;
+      return new URL(value).protocol === "https:" && (host === "fcm.googleapis.com" || host === "updates.push.services.mozilla.com" || host === "web.push.apple.com" || host.endsWith(".notify.windows.com"));
+    }), keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }) });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid push subscription" });
+    const subscriptions = chatStore.pushSubscriptions[userId] || [];
+    chatStore.pushSubscriptions[userId] = [...subscriptions.filter((item) => item.endpoint !== parsed.data.endpoint), parsed.data];
+    persistStore();
+    return { success: true, data: null };
+  });
+
+  fastify.delete("/push/subscription", async (request, reply) => {
+    const userId = requireChatAuth(request, reply);
+    if (!userId) return;
+    const parsed = z.object({ endpoint: z.string().url() }).safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ success: false, message: "Invalid push subscription" });
+    chatStore.pushSubscriptions[userId] = (chatStore.pushSubscriptions[userId] || []).filter((item) => item.endpoint !== parsed.data.endpoint);
+    persistStore();
+    return { success: true, data: null };
+  });
   // 1. Auth: Request & Verify OTP
   fastify.post("/auth/otp/request", async (request, reply) => {
     if (otpProvider === "disabled") return reply.status(503).send({ success: false, message: "Phone login is disabled" });

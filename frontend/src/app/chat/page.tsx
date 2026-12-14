@@ -54,6 +54,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import PersonIcon from "@mui/icons-material/Person";
 import Link from "next/link";
 import { chatFetch, getMediaFullUrl } from "@/features/chat/api";
+import { disableWebPush, enableWebPush, supportsWebPush } from "@/features/chat/push";
 import { decryptText, deriveKeyFromCode, encryptText, generateRoomKeyString } from "@/features/chat/crypto";
 import { CodeMessageCard } from "@/components/chat/CodeMessageCard";
 import { PagerLoadingScreen, PagerLoginScreen } from "@/components/chat/PagerLoginScreen";
@@ -210,6 +211,8 @@ export default function WhatsAppChatPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [notifPermission, setNotifPermission] = useState<string>("granted");
   const [notifEnabled, setNotifEnabled] = useState(true);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [webPushEnabled, setWebPushEnabled] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [notifAnchor, setNotifAnchor] = useState<HTMLElement | null>(null);
   const [avatarMenuAnchor, setAvatarMenuAnchor] = useState<HTMLElement | null>(null);
@@ -240,6 +243,18 @@ export default function WhatsAppChatPage() {
     const totalUnread = rooms.reduce((sum, r) => sum + (r.id === activeRoomId ? 0 : r.unreadCount || 0), 0);
     document.title = totalUnread > 0 ? `(${totalUnread}) Pager` : "Pager";
   }, [rooms, activeRoomId]);
+
+  useEffect(() => {
+    setPushSupported(supportsWebPush());
+    if (!token || !supportsWebPush()) return;
+    navigator.serviceWorker.getRegistration("/pager-push-sw.js")
+      .then((registration) => registration?.pushManager.getSubscription())
+      .then(async (subscription) => {
+        setWebPushEnabled(Boolean(subscription));
+        if (subscription && Notification.permission === "granted") await enableWebPush(token);
+      })
+      .catch(() => {});
+  }, [token]);
 
   useEffect(() => {
     if (!token || !me) return;
@@ -2696,7 +2711,11 @@ export default function WhatsAppChatPage() {
         <Divider sx={{ borderColor: "var(--pager-border)", my: 0.5 }} />
         <MenuItem
           sx={{ color: "#f15c6d" }}
-          onClick={() => {
+          onClick={async () => {
+            if (token) {
+              try { await disableWebPush(token); } catch { /* Finish logout even if push cleanup fails. */ }
+            }
+            setWebPushEnabled(false);
             localStorage.removeItem("easytools_chat_token");
             setAvatarMenuAnchor(null);
             setToken(null);
@@ -2728,6 +2747,25 @@ export default function WhatsAppChatPage() {
           Browser permission: <strong>{notifPermission}</strong>
         </Typography>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          {pushSupported && <Button
+            size="small"
+            variant={webPushEnabled ? "contained" : "outlined"}
+            onClick={async () => {
+              if (!token) return;
+              try {
+                if (webPushEnabled) await disableWebPush(token);
+                else await enableWebPush(token);
+                setWebPushEnabled(!webPushEnabled);
+                setNotifPermission(Notification.permission);
+                setToast(webPushEnabled ? "Background alerts off" : "Background alerts on");
+              } catch (error) {
+                setToast(error instanceof Error ? error.message : "Could not update background alerts");
+              }
+            }}
+            sx={{ textTransform: "none", borderColor: "var(--pager-border)", color: "var(--pager-text)" }}
+          >
+            Background alerts: {webPushEnabled ? "On" : "Off"}
+          </Button>}
           <Button
             size="small"
             variant={notifEnabled ? "contained" : "outlined"}
