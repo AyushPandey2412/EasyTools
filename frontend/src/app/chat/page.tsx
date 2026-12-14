@@ -1719,6 +1719,13 @@ export default function WhatsAppChatPage() {
                   size="small"
                   fullWidth
                   placeholder="Message..."
+                  autoComplete="off"
+                  inputProps={{
+                    name: "pager-chat-message",
+                    autoComplete: "off",
+                    autoCorrect: "on",
+                    spellCheck: true,
+                  }}
                   value={textInput}
                   onChange={(e) => handleTyping(e.target.value)}
                   onPaste={(e) => {
